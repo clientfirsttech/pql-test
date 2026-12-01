@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -113,9 +114,10 @@ class TestLiveService:
         _require_credentials()
         conn = resolve_xmla_connection(sample_model_path, _live_opts())
         assert conn is not None, "Expected a resolved connection, got None"
-        assert "powerbi://api.powerbi.com" in conn.server, (
-            f"Expected Power BI XMLA URL, got: {conn.server}"
-        )
+        assert (urlsplit(conn.server).scheme, urlsplit(conn.server).hostname) == (
+            "powerbi",
+            "api.powerbi.com",
+        ), f"Expected Power BI XMLA URL, got: {conn.server}"
         assert conn.catalog, "Catalog (dataset name) should not be empty"
 
     def test_run_tests_returns_results_for_sample_model(self, sample_model_path):

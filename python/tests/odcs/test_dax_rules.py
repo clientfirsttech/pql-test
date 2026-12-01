@@ -196,6 +196,19 @@ class TestDaxProblem:
 
         assert problem in (dax_problem(text) or ""), f"{given}: {should}"
 
+    def test_exactly_the_control_characters_and_unicode_line_breaks_are_rejected(self):
+        given = "every code point up to U+3000, put inside an otherwise valid expression"
+        should = "reject all but line feed and tab among C0/C1 controls, plus U+2028 and U+2029"
+        controls = {*range(0x00, 0x09), *range(0x0B, 0x20), *range(0x7F, 0xA0), 0x2028, 0x2029}
+
+        rejected = {
+            cp
+            for cp in range(0x3000)
+            if "control character" in (dax_problem(f'"a" & "{chr(cp)}"') or "")
+        }
+
+        assert rejected == controls, f"Given {given}, should {should}"
+
 
 class TestFunctionForm:
     def test_call_renders_with_test_name_first(self):
