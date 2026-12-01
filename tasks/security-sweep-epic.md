@@ -7,7 +7,7 @@
 - The token is minted with `permission-contents`, `permission-pull-requests` and `permission-issues` set to `write`, so it carries no more than the sweep uses even if the App is granted more. (fab-test relies on the App's own permissions.)
 - The App must be named `pql-test-security-bot`, so `cla.yml` can allowlist `pql-test-security-bot[bot]` before the App exists.
 - The script is `.github/scripts/security_sweep.py` (not `tools/`) and its tests are in `python/tests/`, which already hold the SHA-pinning, SPDX and duplicate-key guards that now cover the new files.
-- The `dev` ruleset (decision 4) is a repository setting for the maintainer; [docs/security-sweep.md](../docs/security-sweep.md) lists the three required checks and why stage 3b is left out.
+- The `dev` ruleset (decision 4) is a repository setting for the maintainer; [docs/security-sweep.md](../docs/security-sweep.md) lists the required checks (exact names, taken from the check runs GitHub recorded) and why stage 3b is left out. The picker lists only checks that ran in the last 7 days, so CI must run first.
 **Goal**: a vulnerability in a pinned dependency is found within a day, fixed on `dev` by a bot, and offered to `main` as a PR for the maintainer's review.
 
 ## Overview

@@ -13,7 +13,7 @@
 - **Security Sweep (branch `feature/security-sweep`, [epic](tasks/security-sweep-epic.md))** — built and tested; maintainer steps left, in order:
   1. Create the GitHub App `pql-test-security-bot` and add `SECURITY_BOT_CLIENT_ID` (variable) and `SECURITY_BOT_PRIVATE_KEY` (secret): [docs/security-sweep.md](docs/security-sweep.md), Setup.
   2. Turn **Dependabot security updates off** (alerts stay on).
-  3. Create the `dev` ruleset requiring the three checks listed in that doc, and tick **Allow auto-merge**.
+  3. Push the branch and open the PR into `dev` (this runs CI, which makes the checks selectable), then create the `dev` ruleset requiring the checks listed in that doc, and tick **Allow auto-merge**.
   4. Merge to `dev`, then `main` (the schedule runs from `main`), run `gh workflow run security-sweep.yml --ref dev` once, and record the run in the epic's Live Proof.
 
 - **Before the repository goes public.** History, pull request refs, and the Actions logs and artifacts the API still serves were scanned with gitleaks (2026-10-29): no real secret. The 2026-11-05 pre-launch review fixes are in [tasks/pre-launch-review-fixes-epic.md](tasks/pre-launch-review-fixes-epic.md). Maintainer steps left, in order:

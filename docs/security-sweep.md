@@ -64,11 +64,12 @@ Go to **Settings → Advanced Security** (or **Code security**):
 
 By default, the PR into `dev` waits for your review. The sweep turns on auto-merge only when `dev`'s branch rules require status checks, so a fix can't merge before CI passes. To make it automatic:
 
-1. Go to **Settings → Rules → Rulesets** and create a ruleset for `dev` (target: branch `dev`, enforcement: active) that requires status checks to pass. Pick these; the live-credential stage 3b is skipped on bot PRs, so don't require it:
+1. Make the checks selectable first. The ruleset's status-check picker lists only checks that ran in the last 7 days, so a quiet repository shows none. Open a PR into `dev` (CI runs on every pull request) or start `ci.yml` by hand (`gh workflow run ci.yml --ref dev`), wait for it to finish, then continue. You can also type a name into the picker's search box and add it, but it must match exactly, en dash included.
+2. Go to **Settings → Rules → Rulesets** and create a ruleset for `dev` (target: branch `dev`, enforcement: active) that requires status checks to pass. Pick these; the live-credential stage 3b is skipped on bot PRs, so don't require it:
    - `Stage 0 – Security / Secrets, bandit, pip-audit, links`
    - `Stage 3a – pytest suite (Windows) / pytest (Windows + ADOMD.NET)`
-   - `Stage 3c – Linux (file-based commands) / Linux (ubuntu, py3.10)` and `… py3.13`
-2. Go to **Settings → General** and tick **Allow auto-merge**.
+   - `Stage 3c – Linux (file-based commands) / Linux (ubuntu, py3.10)` and `Stage 3c – Linux (file-based commands) / Linux (ubuntu, py3.13)`
+3. Go to **Settings → General** and tick **Allow auto-merge**.
 
 The sweep reads rulesets only. Required checks set through classic branch protection (**Settings → Branches**) aren't seen, so with those alone the PR keeps waiting for review.
 
@@ -85,6 +86,7 @@ Live tests skip on the bot's PR, because a bot-authored PR gets no secrets (see 
 | A PR marked **(new major version)** | Only a new major version fixes the advisory | Read the package's changelog before merging; CI has already run on it |
 | The push fails: "refusing to allow a GitHub App to create or update workflow" | `security/sweep` was reset to a `dev` that changed a workflow since the branch's last push, and the App has no Workflows permission | Delete the stale `security/sweep` branch, and turn on **Settings → General → Automatically delete head branches** so merged ones go. If it recurs, give the App **Workflows: Read and write** |
 | A notice: "PR #N waits for review" | `dev` doesn't require checks, or auto-merge is off | Review it, or see [Should fixes merge into dev by themselves?](#should-fixes-merge-into-dev-by-themselves) |
+| The ruleset's check picker is empty | Checks that haven't run in the last 7 days aren't listed | Run CI on a PR or with `gh workflow run ci.yml --ref dev`, then reopen the picker |
 | The `cla` check blocks the bot's PR | The App isn't named `pql-test-security-bot` | Rename it, or change the allowlist in `cla.yml` |
 
 The schedule fires only from the copy of `security-sweep.yml` on `main`, the default branch. The workflow then checks out `dev` and uses `dev`'s `.github/scripts/security_sweep.py`. So a change to the script's command line must reach `main` together with the workflow change that calls it.
