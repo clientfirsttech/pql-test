@@ -77,7 +77,8 @@ This repository is public, so a committed secret is a leaked secret, even when a
   Never bypass them with `--no-verify`. The gitleaks hook scans what you stage. To scan the
   working tree too, run `gitleaks dir .`; it also reports your ignored `.env` files, which is
   expected.
-- **CI repeats them** in [`security.yml`](.github/workflows/security.yml) (Stage 0 of `ci.yml`), with gitleaks on the full history, pip-audit on the runtime dependencies, and the offline dead-link check.
+- **CI repeats them** in [`security.yml`](.github/workflows/security.yml) (Stage 0 of `ci.yml`), with gitleaks on the full history, pip-audit on the locked dependencies (runtime, extras and groups), and the offline dead-link check.
+- **A daily sweep finds new advisories** in the versions `dev`'s `uv.lock` pins, even when nobody pushes, and opens a fix PR into `dev`. See [docs/security-sweep.md](docs/security-sweep.md) for how it works and how to set it up. Dependabot version updates also go to `dev`.
 - **When gitleaks finds something:**
   - **A real secret:** don't commit it. If it was already committed, treat it as leaked: rotate it first, then remove it from the change.
   - **Not a secret** (for example a public client ID): allowlist that exact finding in [`.gitleaksignore`](.gitleaksignore) by its fingerprint, with a comment saying why.
