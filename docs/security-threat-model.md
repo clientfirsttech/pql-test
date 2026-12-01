@@ -274,7 +274,7 @@ This document analyzes security threats for pql-test's 5 authentication methods,
 | A03: Injection | Connection-string values quoted (catalog, roles, user, server, client ID, secret, token); contract suite names validated; `yaml` loaded with `SafeLoader` only | ✅ Mitigated — secret and token quoting added 2026-11-03 |
 | A04: Insecure Design | Federated cred guidance, certificate guidance, managed-identity guidance | ✅ **Resolved** — certificate expiry warning in `auth status` remains an enhancement |
 | A05: Security Misconfiguration | Subject claim validation, role assignment docs; workflows set `permissions:`; actions pinned to commit SHAs | ✅ **Resolved** |
-| A06: Vulnerable Components | `pip-audit` (requirements and project dependencies) clean 2026-11-03; Dependabot covers pip and GitHub Actions weekly; `bandit` (medium and above) clean | ✅ Mitigated |
+| A06: Vulnerable Components | `pip-audit` over every extra and group of `uv.lock` clean 2026-12-01; the [daily security sweep](security-sweep.md) audits `dev`'s lock and opens the smallest-fix PR; Dependabot version updates go to `dev` weekly; CodeQL default setup; `bandit` (medium and above) clean | ✅ Mitigated |
 | A07: Identification/Auth Failures | Token validation, secret rotation | ✅ **Resolved** — Both implemented (2026-08-31) |
 | A08: Software/Data Integrity | MSAL cache integrity, PyPI package signing | ⚠️ **Assumed** |
 | A09: Logging/Monitoring Failures | Audit logging | ✅ **Resolved** — Implemented (2026-08-31) |
@@ -297,6 +297,12 @@ This document analyzes security threats for pql-test's 5 authentication methods,
 2. ✅ Quote the client secret, token, client ID, and server in the XMLA connection string, so a value containing `;` cannot add or override keys
 3. ✅ Federated-credential and managed-identity guidance in CONTRIBUTING.md
 4. ✅ Pin the last unpinned workflow action (`.github/copilot-setup-steps.yml`)
+
+### Completed (2026-12-01)
+1. ✅ Daily [security sweep](security-sweep.md): audits `dev`'s `uv.lock`, opens the smallest-fix PR into `dev`, keeps one issue for what it can't fix, and offers fixes to `main`
+2. ✅ `security.yml` audits every extra and group, the same export as the sweep
+3. ✅ Closed the four open CodeQL alerts (three URL-substring assertions in tests, one character range in `dax_rules.py`)
+4. ✅ Dependabot version updates target `dev`
 
 ### Remaining Work
 1. **Priority 1** — Run the federated-credential workflow example end to end in CI

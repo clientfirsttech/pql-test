@@ -9,7 +9,8 @@ This directory contains both traditional GitHub Actions workflows and GitHub Age
 - `promptfoo-eval.yml` — Evaluates Copilot CLI skills via GitHub Models
 - `run-tests-remote.yml` — Runs DAX tests against remote Power BI/Fabric workspace
 - `release.yml` — Publishes pql-test to PyPI on `vX.Y.Z` tags (Trusted Publishing is bound to this file name; do not rename)
-- `security.yml` — Stage 0: gitleaks on the full history, bandit, pip-audit, and the offline dead-link check
+- `security.yml` — Stage 0: gitleaks on the full history, bandit, pip-audit (locked runtime, extras and groups), and the offline dead-link check
+- `security-sweep.yml` — Daily: audits `dev`'s `uv.lock`, opens a fix PR into `dev`, keeps one issue for what it can't fix, and offers fixes to `main`; a dry run on PRs that change it. Needs a GitHub App; see [docs/security-sweep.md](../../docs/security-sweep.md)
 - `pytest.yml` — The full pytest suite on Windows with ADOMD.NET (Stage 3a)
 - `federated-smoke.yml` — Manual end-to-end check of the federated-credential (OIDC) sign-in from CONTRIBUTING.md; needs the Entra federated credential and the `federated-smoke` Environment
 - `certificate-smoke.yml` — Manual end-to-end check of service-principal certificate sign-in (and the `auth status` expiry line); needs the certificate uploaded to the app and the `certificate-smoke` Environment

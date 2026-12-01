@@ -42,7 +42,7 @@ _FORMS = "implementation: {expression, <one comparator>} or {function, args}"
 _KEYWORD_RE = re.compile(r"\b(EVALUATE|DEFINE)\b", re.IGNORECASE)
 # Control characters and Unicode line breaks, except line feed and tab. A lone carriage return
 # would end a // comment for a reader that normalises line ends but not for this scanner.
-_CONTROL_RE = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f\u2028\u2029]")
+_CONTROL_RE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u2028\u2029]")
 _CLOSERS = {")": "(", "}": "{"}
 _DESCRIPTION_LIMIT = 80
 # PQL.Assert 0.7.x compared a BLANK actual as 0 (numbers) or "" (ShouldEqualExactly); 0.8.0 fails it.

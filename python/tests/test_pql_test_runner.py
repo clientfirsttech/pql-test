@@ -12,11 +12,18 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 from unittest.mock import patch
+from urllib.parse import urlsplit
 
 import pytest
 
 # Allow running from the project root or from the python/ directory
 sys.path.insert(0, str(Path(__file__).parent.parent))
+
+
+def _host(server: str) -> tuple[str, str | None]:
+    """The scheme and host of an XMLA server URL, so a test checks the host, not a substring."""
+    parts = urlsplit(server)
+    return parts.scheme, parts.hostname
 
 from unittest.mock import MagicMock
 
@@ -513,7 +520,7 @@ class TestResolveXmlaConnection:
         ):
             conn = resolve_xmla_connection(str(tmp_path), opts)
         assert conn is not None
-        assert "powerbi://api.powerbi.com" in conn.server
+        assert _host(conn.server) == ("powerbi", "api.powerbi.com")
 
     def test_requires_all_three_remote_params(self, tmp_path):
         # Missing dataset_id — should not produce a remote connection.
@@ -2532,7 +2539,7 @@ class TestResolveServiceXmlaConnectionByName:
         assert "MyWorkspace" in conn.server
         assert conn.catalog == "MyModel"
         assert conn.access_token == "fake-token"
-        assert "powerbi://api.powerbi.com" in conn.server
+        assert _host(conn.server) == ("powerbi", "api.powerbi.com")
 
     def test_returns_none_without_tenant_id(self):
         """Missing tenant_id → None."""
