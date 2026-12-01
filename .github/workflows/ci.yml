@@ -6,8 +6,10 @@
 #
 #  Stage 0 – security
 #    gitleaks on the full history (pinned, checksum-verified), bandit on
-#    python/pql_test, pip-audit on the runtime dependencies, and the offline
-#    dead-link check of the documentation. No secrets.
+#    python/pql_test, pip-audit on the locked dependencies (runtime, extras and
+#    groups), and the offline dead-link check of the documentation. No secrets.
+#    A separate daily workflow, security-sweep.yml, audits dev's uv.lock and
+#    fixes it (docs/security-sweep.md).
 #
 #  Stage 1 – validate-plugin
 #    Static structural validation: plugin.json schema, skill directory layout,

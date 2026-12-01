@@ -1,13 +1,18 @@
-# Keep dependencies and workflow actions current; security updates arrive as pull requests.
+# Keep dependencies and workflow actions current. Version updates go to `dev`, where the
+# daily security sweep (security-sweep.yml) also lands its fixes. Dependabot *security*
+# updates are switched off in the repository settings: they always target `main`, which
+# would skip `dev`. Dependabot alerts stay on.
 version: 2
 updates:
   - package-ecosystem: pip
     directory: /python
+    target-branch: dev
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
   - package-ecosystem: github-actions
     directory: /
+    target-branch: dev
     schedule:
       interval: weekly
     open-pull-requests-limit: 5

@@ -55,11 +55,12 @@ jobs:
       - name: Lockfile matches the project metadata
         run: uv lock --check
 
-      - name: pip-audit on pql-test's locked runtime dependencies
+      - name: pip-audit on pql-test's locked dependencies (runtime, extras and groups)
         # Audits exactly what uv.lock resolves for this Python (3.12), not the runner's own
-        # packages.
+        # packages. The same export as security-sweep.yml, so a vulnerable dev or test
+        # dependency fails the pull request, not only the daily sweep.
         run: |
-          uv export --frozen --no-dev --no-hashes --no-emit-workspace > locked-requirements.txt
+          uv export --frozen --all-extras --all-groups --no-hashes --no-emit-workspace > locked-requirements.txt
           pip-audit -r locked-requirements.txt --no-deps --disable-pip --progress-spinner off
 
       - name: Dead links in the documentation (offline)

@@ -25,7 +25,9 @@ pql-test needs Python 3.10 or later. Python 3.9 reached end of life in October 2
   - bandit on the Python code.
 - **On every push and pull request**, CI repeats those checks, plus:
   - gitleaks on the full history;
-  - pip-audit on the runtime dependencies.
-- **Dependabot** opens pull requests for dependency and GitHub Actions updates.
+  - pip-audit on the locked dependencies (runtime, extras and groups).
+- **Every day**, a [security sweep](docs/security-sweep.md) audits `dev`'s `uv.lock`, opens a pull request with the smallest fix, and offers it to `main` for review.
+- **Dependabot** opens pull requests into `dev` for dependency and GitHub Actions updates.
+- **CodeQL** scans the Python code and the workflows.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md#secrets-and-security-checks) for how to install the hooks.
