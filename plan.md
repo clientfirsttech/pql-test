@@ -10,11 +10,7 @@
 
 ## Open Items
 
-- **Security Sweep (branch `feature/security-sweep`, [epic](tasks/security-sweep-epic.md))** — built and tested; maintainer steps left, in order:
-  1. Create the GitHub App `pql-test-security-bot` and add `SECURITY_BOT_CLIENT_ID` (variable) and `SECURITY_BOT_PRIVATE_KEY` (secret): [docs/security-sweep.md](docs/security-sweep.md), Setup.
-  2. Turn **Dependabot security updates off** (alerts stay on).
-  3. Push the branch and open the PR into `dev` (this runs CI, which makes the checks selectable), then create the `dev` ruleset requiring the checks listed in that doc, and tick **Allow auto-merge**.
-  4. Merge to `dev`, then `main` (the schedule runs from `main`), run `gh workflow run security-sweep.yml --ref dev` once, and record the run in the epic's Live Proof.
+- **Security Sweep: start the schedule** — merge `dev` into `main` (PR #59) so the daily run starts; a schedule fires only from the default branch. After that, the first real advisory exercises the write path; record it in [the epic](tasks/archive/2026-12-01-security-sweep.md).
 
 - **Before the repository goes public.** History, pull request refs, and the Actions logs and artifacts the API still serves were scanned with gitleaks (2026-10-29): no real secret. The 2026-11-05 pre-launch review fixes are in [tasks/pre-launch-review-fixes-epic.md](tasks/pre-launch-review-fixes-epic.md). Maintainer steps left, in order:
   1. Delete old Actions runs before launch. 222 run logs could not be fetched for the scan (HTTP 500) and would become public.
@@ -65,6 +61,13 @@
 - **Document hermetic test mode** — Add `PQL_TEST_HERMETIC` environment variable documentation to CONTRIBUTING.md for test developers. Currently undocumented but used throughout test suite. Estimated 30 minutes.
 
 ## Completed Work
+
+### 2026-12-01 — Security Sweep (branch `feature/security-sweep`, merged in #61)
+
+- See [tasks/archive/2026-12-01-security-sweep.md](tasks/archive/2026-12-01-security-sweep.md) and [docs/security-sweep.md](docs/security-sweep.md).
+- A daily workflow audits `dev`'s `uv.lock` (all extras and groups), locks the smallest fix, opens or updates one PR into `dev`, keeps one issue for what it cannot fix, and offers fixes to `main`. A PR that changes the sweep runs it dry. `security.yml` audits the same export.
+- Closed the four open CodeQL alerts; Dependabot version updates target `dev` (security updates are off); the sweep's App bot is on the CLA allowlist.
+- Set up by the maintainer: GitHub App `pql-test-security-bot` (`SECURITY_BOT_CLIENT_ID`, `SECURITY_BOT_PRIVATE_KEY`), a `dev` ruleset with four required checks, Allow auto-merge. First live run on `dev` (run 46752889549): token minted, no vulnerability, no PR or issue. The write path first runs on a real advisory.
 
 ### 2026-11-19 — Direct calls need only their function's PQL.Assert release (branch `feat/contract-model-coverage`)
 

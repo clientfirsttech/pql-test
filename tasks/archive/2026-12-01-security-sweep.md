@@ -1,20 +1,19 @@
 # Security Sweep Epic
 
-**Status**: 🔄 IN PROGRESS 2026-12-01 on `feature/security-sweep`. Decisions 1-7 approved by the maintainer 2026-12-01 (decision 4 as "yes, with a `dev` ruleset"). Built and tested; the live proof waits on the GitHub App the maintainer will create.
+**Status**: ✅ COMPLETED (2026-12-01). Merged to `dev` in #61; the GitHub App, the `dev` ruleset and the setting changes are done, and the first live run passed (see Live Proof). The daily schedule starts when `dev` reaches `main` (PR #59), because a schedule fires only from the default branch's copy of the workflow. Decisions 1-7 approved by the maintainer 2026-12-01 (decision 4 as "yes, with a `dev` ruleset").
+**Goal**: a vulnerability in a pinned dependency is found within a day, fixed on `dev` by a bot, and offered to `main` as a PR for the maintainer's review.
 
 **Changed during the work (2026-12-01):**
 - The App variable is `SECURITY_BOT_CLIENT_ID` (the App's Client ID), not `SECURITY_BOT_APP_ID`: `actions/create-github-app-token` v3 deprecates `app-id` in favour of `client-id`.
 - The token is minted with `permission-contents`, `permission-pull-requests` and `permission-issues` set to `write`, so it carries no more than the sweep uses even if the App is granted more. (fab-test relies on the App's own permissions.)
 - The App must be named `pql-test-security-bot`, so `cla.yml` can allowlist `pql-test-security-bot[bot]` before the App exists.
 - The script is `.github/scripts/security_sweep.py` (not `tools/`) and its tests are in `python/tests/`, which already hold the SHA-pinning, SPDX and duplicate-key guards that now cover the new files.
-- The `dev` ruleset (decision 4) is a repository setting for the maintainer; [docs/security-sweep.md](../docs/security-sweep.md) lists the required checks (exact names, taken from the check runs GitHub recorded) and why stage 3b is left out. The picker lists only checks that ran in the last 7 days, so CI must run first.
-**Goal**: a vulnerability in a pinned dependency is found within a day, fixed on `dev` by a bot, and offered to `main` as a PR for the maintainer's review.
-
+- The `dev` ruleset (decision 4) is a repository setting for the maintainer; [docs/security-sweep.md](../../docs/security-sweep.md) lists the required checks (exact names, taken from the check runs GitHub recorded) and why stage 3b is left out. The picker lists only checks that ran in the last 7 days, so CI must run first.
 ## Overview
 
 WHY: pql-test's `security.yml` runs `pip-audit` only when something is pushed or a PR opens, and only over the runtime dependencies (`--no-dev`). An advisory published against an unchanged `uv.lock` stays unseen until someone pushes, and a flaw in a dev or test dependency is never audited. Dependabot's security PRs target `main`, which skips `dev`. The maintainer wants vulnerabilities found sooner, fixed on `dev`, and promoted to `main` only after review. CodeQL is already on (default setup, weekly) and has four open alerts to close.
 
-**What pql-test already has (not repeated here):** gitleaks, bandit, and pip-audit on every push (`security.yml`, Stage 0 of `ci.yml`); every action pinned by commit SHA; `permissions:` on every workflow; Dependabot for pip and GitHub Actions; CodeQL default setup (`actions`, `python`); secret scanning with push protection; `SECURITY.md`. See [2026-10-28-open-source-security.md](archive/2026-10-28-open-source-security.md) and [2026-11-03-security-audit.md](archive/2026-11-03-security-audit.md).
+**What pql-test already has (not repeated here):** gitleaks, bandit, and pip-audit on every push (`security.yml`, Stage 0 of `ci.yml`); every action pinned by commit SHA; `permissions:` on every workflow; Dependabot for pip and GitHub Actions; CodeQL default setup (`actions`, `python`); secret scanning with push protection; `SECURITY.md`. See [2026-10-28-open-source-security.md](2026-10-28-open-source-security.md) and [2026-11-03-security-audit.md](2026-11-03-security-audit.md).
 
 **Baseline 2026-12-01:** `pip-audit` over every extra and group of `uv.lock` (68 pins) reports no known vulnerability; no open Dependabot alert; `dev` is 24 commits ahead of `main` with PR #59 open; the repository has no `SECURITY_BOT_CLIENT_ID` variable or `SECURITY_BOT_PRIVATE_KEY` secret.
 
@@ -118,13 +117,22 @@ Close the four open code-scanning alerts.
 
 ## Live Proof
 
-**Blocked on the GitHub App.** Run the sweep by hand on `dev` (`gh workflow run security-sweep.yml --ref dev`, once it is on `main`) and record the run. Until then, the dry run on the PR is the live proof.
-
 **Requirements**:
-- Given a real run, should audit, report and leave no duplicate PR or issue on a second run.
+- Given the sweep run by hand on `dev`, should show the App token working and leave no PR or issue on a clean lock.
+- Given a real advisory, should audit, report and leave no duplicate PR or issue on a second run.
 
-**Local proof 2026-12-01:** the sweep's own steps run on this branch's `uv.lock` (`uv export` → `pip-audit --format json` → `plan` → `report`): audit exit 0, `plan` prints nothing, `report` writes no PR title and no issue, as a dry run on the PR should. The write path first runs on a real advisory.
+**Done 2026-12-01 (first requirement).** After the App, the `dev` ruleset (four required checks) and the settings were in place, `gh workflow run security-sweep.yml --ref dev` (run 46752889549) passed: both jobs minted the App token, the audit of `dev`'s `uv.lock` found no known vulnerability, `plan` printed nothing, `promote` said "No security fix on dev waiting for main", and the run left no PR and no issue. The dry run on #61 had passed earlier.
+
+**Not yet proven live (second requirement):** the write path (push `security/sweep`, open the PR, open the issue, auto-merge, the promote comment) and the second-run no-duplicate check, because there was no real advisory to fix. The workflow's policy tests cover them, and they run for real on the first advisory against a pinned package.
+
+**Local proof 2026-12-01:** the sweep's own steps run on the real `uv.lock` (`uv export` → `pip-audit --format json` → `plan` → `report`): audit exit 0, `plan` prints nothing, `report` writes no PR title and no issue.
 
 ## Quality Gates
 
 `cd python && pytest -m "not live"`, `bandit` and `pip-audit` as in `security.yml`, `pre-commit run --all-files`, the offline link check, and the dry run of the sweep on the PR.
+
+**Done 2026-12-01.** Full non-live suite: 1646 passed; two `test_dotenv_loading.py` tests fail the same way on a clean `dev` (pre-existing, unrelated) and `tests/odcs/test_properties.py` needs `hypothesis`, which the local environment lacked. bandit, `uv lock --check`, the link check and the pre-commit hooks pass. CI on #61 passed, including CodeQL with no open alert on the PR.
+
+## Review (2026-12-01)
+
+An independent review of the diff found no issue in the workflow or script: no write step or token reachable from a pull request, no `${{ }}` in a `run:`, no credential left in `.git/config`, and `--upgrade-package=name==version` works with the pinned uv. It found stale variable names in this epic, fixed. The ruleset picker came up empty because no check had run in 7 days; the doc now says to run CI first.
