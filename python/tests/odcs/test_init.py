@@ -196,7 +196,7 @@ def test_the_skill_template_is_a_valid_contract_that_maps_every_rule():
     should = "be a valid ODCS contract whose every rule maps on --pql-assert 0.8"
     import re
 
-    skill = (REPO / "skills" / "contract" / "SKILL.md").read_text(encoding="utf-8")
+    skill = (REPO / "skills" / "pql-test-contract" / "SKILL.md").read_text(encoding="utf-8")
     template = yaml.safe_load(re.search(r"```yaml\n(.*?)```", skill, re.DOTALL).group(1))
 
     statuses = {o.rule_id: o.status.value for o in plan_contract(template, pql_assert="0.8").outcomes}

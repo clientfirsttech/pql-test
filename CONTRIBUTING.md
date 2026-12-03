@@ -640,7 +640,7 @@ version: 0.1.13
 - ✅ Source and packaged skills are identical
 - ✅ All skills have required frontmatter (name, description, version)
 - ✅ Version fields match `pyproject.toml`
-- ✅ `run-tests` skill has SudoLang contracts (Interface, Constraints)
+- ✅ `pql-test-run-tests` skill has SudoLang contracts (Interface, Constraints)
 - ✅ All source skills are packaged
 - ✅ `pyproject.toml` includes `skills/**/*.md` in package-data
 
@@ -708,21 +708,20 @@ Complex skills like `run-tests` use SudoLang syntax for behavioral contracts:
 
 ### Installing Skills to Harnesses
 
-Skills can be installed to any AI assistant harness:
+Skills install for two harnesses, one flat folder per skill (`<dir>/<skill>/SKILL.md`, the folder named after the skill):
 
 ```bash
-pql-test skill --install claude       # .claude/skills/pql-test/
-pql-test skill --install copilot      # .github/skills/<skill>/
-pql-test skill --install cursor       # .cursor/skills/pql-test/
-pql-test skill --install windsurf     # .windsurf/skills/pql-test/
-pql-test skill --all                  # Install to all harnesses
-pql-test skill --show                 # Show install status
-pql-test skill --uninstall            # Remove from all harnesses
+pql-test skill --install claude       # .claude/skills/<skill>/ (Claude Code)
+pql-test skill --install agents       # .agents/skills/<skill>/ (Copilot, Cursor, Devin)
+pql-test skill --show                 # Show install status, and any legacy installs
+pql-test skill --uninstall            # Remove from every harness and legacy location
 ```
+
+`copilot`, `cursor`, `windsurf` and `devin` are hidden names for `agents`. Every skill is named `pql-test-<topic>`, equal to its folder; a new skill must be too (`test_every_skill_is_named_after_the_product_and_its_folder`). The rules are the shared `skill` contract in [`aidd-custom/skills/cli-command-review/references/conventions.md`](aidd-custom/skills/cli-command-review/references/conventions.md), rule C6.1.
 
 Each install adds a version marker comment right after the skill's frontmatter, so harnesses still read the frontmatter on the first line:
 ```markdown
-<!-- Installed by pql-test skill v0.1.13 -->
+<!-- Installed by pql-test skill v0.4.0 -->
 ```
 
 ---

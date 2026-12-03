@@ -21,7 +21,8 @@ SKILLS_DIR = Path(__file__).parent.parent / "pql_test" / "skills"
 
 
 def _skill_content(name: str) -> str:
-    path = SKILLS_DIR / name / "SKILL.md"
+    """The packaged SKILL.md of the skill documenting command *name* (skills are named `pql-test-<command>`)."""
+    path = SKILLS_DIR / f"pql-test-{name}" / "SKILL.md"
     assert path.exists(), f"Skill file not found: {path}"
     return path.read_text(encoding="utf-8")
 
@@ -89,7 +90,7 @@ def test_resolve_skill_dir_raises_helpful_error_for_unknown_skill(tmp_path):
 
 def test_parse_skill_metadata_without_frontmatter_uses_defaults():
     """SKILL.md files without frontmatter should still return sensible metadata."""
-    path = SKILLS_DIR / "run-tests" / "SKILL.md"
+    path = SKILLS_DIR / "pql-test-run-tests" / "SKILL.md"
     body = path.read_text(encoding="utf-8")
     stripped = body.split("---\n", 2)[-1] if body.startswith("---") else body
     tmp_path = Path(__file__).parent / "tmp-skill-no-frontmatter.md"
@@ -316,7 +317,7 @@ def test_skill_command_has_documented_skill_file():
     path = SKILLS_DIR / "skill" / "SKILL.md"
     if path.exists():
         content = path.read_text(encoding="utf-8")
-        for harness in ("claude", "copilot", "cursor", "windsurf"):
+        for harness in ("claude", "agents"):
             assert harness in content.lower(), f"skill SKILL.md missing harness: {harness}"
 
 
