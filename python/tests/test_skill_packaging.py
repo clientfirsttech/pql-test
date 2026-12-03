@@ -93,7 +93,7 @@ def test_skill_versions_match_package_version():
 def test_run_tests_skill_has_sudolang_contract():
     """Given run-tests SKILL.md, should have SudoLang Interface and Constraints blocks."""
     skills_dir = Path(__file__).parent.parent / 'pql_test' / 'skills'
-    run_tests_file = skills_dir / 'run-tests' / 'SKILL.md'
+    run_tests_file = skills_dir / 'pql-test-run-tests' / 'SKILL.md'
     
     assert run_tests_file.exists(), "run-tests SKILL.md not found"
     
@@ -118,6 +118,22 @@ def test_all_skills_are_packaged():
     
     missing = source_skill_names - packaged_skill_names
     assert not missing, f"Skills not packaged: {missing}"
+
+
+def test_every_skill_is_named_after_the_product_and_its_folder():
+    """Given every packaged skill, should be named pql-test-<topic>, equal to its folder (C6.1.6, C6.1.9).
+
+    Installs are flat (`<harness dir>/<name>/SKILL.md`), so a generic name could meet a
+    person's own skill, and Copilot and Cursor skip a skill whose folder differs from `name`.
+    """
+    skills_dir = Path(__file__).parent.parent / 'pql_test' / 'skills'
+    names = {}
+    for skill_file in sorted(skills_dir.glob('*/SKILL.md')):
+        match = re.search(r'^name:\s*(\S+)\s*$', skill_file.read_text(encoding='utf-8'), re.MULTILINE)
+        names[skill_file.parent.name] = match.group(1) if match else None
+
+    assert names, "No packaged skills found"
+    assert {folder: name for folder, name in names.items() if name != folder or not folder.startswith('pql-test-')} == {}
 
 
 def test_pyproject_includes_package_data():

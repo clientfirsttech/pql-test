@@ -10,7 +10,7 @@
 
 ## Open Items
 
-- **Skill command parity ([epic](tasks/skill-command-parity-epic.md))** — `pql-test skill --install claude` in 0.3.0 writes `.claude/skills/pql-test/<skill>/`, which Claude Code doesn't load (checked 2026-12-03); the flat-folder fix ships first as a patch. The rest aligns `skill` with fab-test and pql-lint under the shared [CLI conventions](aidd-custom/skills/cli-command-review/references/conventions.md); decisions D1-D3 there (hidden `--all`, `claude` and `agents` harnesses, `pql-test-` skill names) are made.
+- **Skill command parity ([epic](tasks/skill-command-parity-epic.md))** — `pql-test skill --install claude` in 0.3.0 writes `.claude/skills/pql-test/<skill>/`, which Claude Code doesn't load (checked 2026-12-03). Fixed for 0.4.0 on `fix/skill-flat-prefixed-install`: flat folders, the `claude` and `agents` harnesses, `pql-test-` skill names, and 0.3.0 installs reported and removed as legacy. Left: the alias, JSON in every mode, exit codes and the contract test, under the shared [CLI conventions](aidd-custom/skills/cli-command-review/references/conventions.md).
 
 - **Security Sweep: schedule started** — `dev` reached `main` in #59 on 2026-12-01, so the daily run is on. The first real advisory exercises the write path; record it in [the epic](tasks/archive/2026-12-01-security-sweep.md).
 

@@ -12,6 +12,9 @@ import re
 from pathlib import Path
 
 _SKILL_NAME = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
+# Every pql-test skill is named after the product (CLI conventions C6.1.9). A name from before
+# the prefix (`run-tests`) still resolves, without being listed.
+SKILL_PREFIX = "pql-test-"
 
 
 def resolve_skill_dir(name: str, repo_root: Path | None = None) -> Path:
@@ -55,7 +58,13 @@ def resolve_skill_dir(name: str, repo_root: Path | None = None) -> Path:
                     return pkg_skill_path
     except (FileNotFoundError, ModuleNotFoundError, AttributeError):
         pass
-    
+
+    if not name.startswith(SKILL_PREFIX):
+        try:
+            return resolve_skill_dir(SKILL_PREFIX + name, repo_root)
+        except FileNotFoundError:
+            pass
+
     raise FileNotFoundError(
         f"Skill '{name}' not found. Checked:\n"
         f"  - Local override: {local_skill_dir}\n"

@@ -2,7 +2,7 @@
 
 - description: Basic prerequisites verification
   vars:
-    skill: check-prereqs
+    skill: pql-test-check-prereqs
     task: How do I verify that pql-test is set up correctly on my machine?
   assert:
     - type: contains
@@ -10,7 +10,7 @@
 
 - description: What gets checked (llm-graded)
   vars:
-    skill: check-prereqs
+    skill: pql-test-check-prereqs
     task: What exactly does pql-test check-prereqs verify?
   assert:
     - type: llm-rubric
