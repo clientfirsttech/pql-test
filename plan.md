@@ -10,7 +10,9 @@
 
 ## Open Items
 
-- **Security Sweep: start the schedule** — merge `dev` into `main` (PR #59) so the daily run starts; a schedule fires only from the default branch. After that, the first real advisory exercises the write path; record it in [the epic](tasks/archive/2026-12-01-security-sweep.md).
+- **Skill command parity ([epic](tasks/skill-command-parity-epic.md))** — `pql-test skill --install claude` in 0.3.0 writes `.claude/skills/pql-test/<skill>/`, which Claude Code doesn't load (checked 2026-12-03); the flat-folder fix ships first as a patch. The rest aligns `skill` with fab-test and pql-lint under the shared [CLI conventions](aidd-custom/skills/cli-command-review/references/conventions.md); decisions D1-D3 there (hidden `--all`, `claude` and `agents` harnesses, `pql-test-` skill names) are made.
+
+- **Security Sweep: schedule started** — `dev` reached `main` in #59 on 2026-12-01, so the daily run is on. The first real advisory exercises the write path; record it in [the epic](tasks/archive/2026-12-01-security-sweep.md).
 
 - **Before the repository goes public.** History, pull request refs, and the Actions logs and artifacts the API still serves were scanned with gitleaks (2026-10-29): no real secret. The 2026-11-05 pre-launch review fixes are in [tasks/pre-launch-review-fixes-epic.md](tasks/pre-launch-review-fixes-epic.md). Maintainer steps left, in order:
   1. Delete old Actions runs before launch. 222 run logs could not be fetched for the scan (HTTP 500) and would become public.
