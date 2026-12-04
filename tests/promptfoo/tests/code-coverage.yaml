@@ -2,7 +2,7 @@
 
 - description: Basic coverage report
   vars:
-    skill: code-coverage
+    skill: pql-test-code-coverage
     task: How do I see which measures and tables in my local Power BI model SampleModel have DAX tests?
   assert:
     - type: contains
@@ -10,7 +10,7 @@
 
 - description: Fail the CI build below a coverage threshold
   vars:
-    skill: code-coverage
+    skill: pql-test-code-coverage
     task: I want my GitHub Actions build to fail when DAX test coverage for my model drops below 70%. What do I run?
   assert:
     - type: contains
@@ -24,7 +24,7 @@
 
 - description: JSON report for an AI agent or CI artifact
   vars:
-    skill: code-coverage
+    skill: pql-test-code-coverage
     task: How do I save the coverage report as a JSON file so another tool can read it?
   assert:
     - type: contains
@@ -36,7 +36,7 @@
 
 - description: Find untested objects to write tests for
   vars:
-    skill: code-coverage
+    skill: pql-test-code-coverage
     task: Which objects in local/SampleModel have no tests, and what should I test next?
   assert:
     - type: llm-rubric
@@ -46,7 +46,7 @@
 
 - description: What counts as covered (llm-graded)
   vars:
-    skill: code-coverage
+    skill: pql-test-code-coverage
     task: If my test calls a helper function that reads a table, does that table count as covered?
   assert:
     - type: llm-rubric

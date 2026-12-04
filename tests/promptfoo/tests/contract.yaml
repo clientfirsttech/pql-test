@@ -2,7 +2,7 @@
 
 - description: Generate tests from a data contract
   vars:
-    skill: contract
+    skill: pql-test-contract
     task: I have an ODCS data contract orders.odcs.yaml for my PBIP model in ./SalesModel. How do I turn it into DAX tests for the DEV environment?
   assert:
     - type: contains
@@ -15,7 +15,7 @@
 
 - description: Which rules are enforced
   vars:
-    skill: contract
+    skill: pql-test-contract
     task: Before generating anything, how can I see which rules in orders.odcs.yaml will actually be tested and which won't?
   assert:
     - type: contains
@@ -27,7 +27,7 @@
 
 - description: Strict CI on unmappable rules
   vars:
-    skill: contract
+    skill: pql-test-contract
     task: In CI I want the build to fail if any rule in my contract cannot be turned into a DAX test. What flag do I use?
   assert:
     - type: contains
@@ -39,7 +39,7 @@
 
 - description: Service paths are not supported yet (llm-graded)
   vars:
-    skill: contract
+    skill: pql-test-contract
     task: Can I run pql-test contract run against "Sales.Workspace/SalesModel.SemanticModel" directly?
   assert:
     - type: llm-rubric
@@ -50,7 +50,7 @@
 
 - description: Relationship to a column whose name has a space
   vars:
-    skill: contract
+    skill: pql-test-contract
     task: "My contract has `relationships: [{to: Date_Dim.Date ID}]` and lint fails with \"'Date_Dim.Date ID' is not valid under any of the given schemas\". Can I escape the space with quotes or brackets?"
   assert:
     - type: contains
