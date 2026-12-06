@@ -14,6 +14,8 @@
 
 - **Security Sweep: schedule started** — `dev` reached `main` in #59 on 2026-12-01, so the daily run is on. The first real advisory exercises the write path; record it in [the epic](tasks/archive/2026-12-01-security-sweep.md).
 
+- **Security release automation ([epic](tasks/security-release-automation-epic.md))** — planned 2026-12-06: a sweep fix to a package PyPI users install raises its `python/pyproject.toml` floor, bumps the version and tags a release by itself when nothing else changed since the last tag.
+
 - **Before the repository goes public.** History, pull request refs, and the Actions logs and artifacts the API still serves were scanned with gitleaks (2026-10-29): no real secret. The 2026-11-05 pre-launch review fixes are in [tasks/pre-launch-review-fixes-epic.md](tasks/pre-launch-review-fixes-epic.md). Maintainer steps left, in order:
   1. Delete old Actions runs before launch. 222 run logs could not be fetched for the scan (HTTP 500) and would become public.
   2. CLA ([CLA.md](CLA.md), [cla.yml](.github/workflows/cla.yml); the `cla-signatures` branch and `PERSONAL_ACCESS_TOKEN` secret are set up, and `kerski-cft` and `kerski` are allowlisted):
