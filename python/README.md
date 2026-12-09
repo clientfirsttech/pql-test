@@ -1155,27 +1155,35 @@ object is covered, so `--min-coverage 100` can't pass with a gap.
 
 ### skill
 
-Manage AI assistant skill files packaged with pql-test.
+Print the AI assistant skills packaged with pql-test, or install them where your agent loads them.
 
 ```bash
-pql-test skill [name] [--list] [--format {markdown,json}] [--version]
-                      [--install <harness>] [--all] [--show] [--uninstall] [--dry-run] [--force]
+pql-test skill [NAME] [--list] [--format {text,json}]
+               [--install HARNESS] [--show] [--uninstall] [--dry-run] [--force]
 ```
 
 **Arguments:**
 
 | Argument | Required | Description |
 |---|---|---|
-| `name` | ❌ | Skill name to print (check-prereqs, code-coverage, retrieve-test, retrieve-tests, run-tests) |
-| `--list`, `-l` | ❌ | List all available skills (names only) |
-| `--format {markdown,json}` | ❌ | Output format (default: markdown) |
-| `--version` | ❌ | Show installed skill version |
-| `--install <harness>` | ❌ | Install skills to an AI harness: `claude`, `copilot`, `cursor`, `windsurf` |
-| `--all` | ❌ | Install to all harnesses (claude, copilot, cursor, windsurf) |
-| `--show` | ❌ | Show installation status and version for all harnesses |
-| `--uninstall` | ❌ | Remove pql-test skills from all harnesses |
-| `--dry-run` | ❌ | Preview changes without writing files (use with --install or --uninstall) |
-| `--force` | ❌ | Overwrite locally-customized skill files during `--install` (skips preserve check) |
+| `NAME` | ❌ | Skill to print: `pql-test-check-prereqs`, `pql-test-code-coverage`, `pql-test-contract`, `pql-test-retrieve-test`, `pql-test-retrieve-tests`, `pql-test-run-tests`. A name from before 0.4.0 (`run-tests`) still prints the same skill. |
+| `--list` | ❌ | List the skill names only, one per line |
+| `--format {text,json}` | ❌ | Output format for a printed skill (default: `text`) |
+| `--version` | ❌ | Print the package version (the same as `pql-test --version`) |
+| `--install HARNESS` | ❌ | Install every skill for a harness: `claude` or `agents` (see the table below) |
+| `--show` | ❌ | Show installation status and version for each harness |
+| `--uninstall` | ❌ | Remove every skill pql-test installed, including older installs in locations pql-test no longer uses |
+| `--dry-run` | ❌ | Preview changes without writing files (with `--install` or `--uninstall`) |
+| `--force` | ❌ | Overwrite a locally customized or unmarked skill file during `--install` |
+
+**Harnesses:**
+
+| Harness | Installs to | Loaded by |
+|---|---|---|
+| `claude` | `.claude/skills/<skill>/SKILL.md` | Claude Code |
+| `agents` | `.agents/skills/<skill>/SKILL.md` | GitHub Copilot, Cursor, Devin (formerly Windsurf) |
+
+`--install copilot`, `--install cursor`, `--install windsurf` and `--install devin` still work: each installs the `agents` folder. If your team uses Claude Code and one of the others, install both. Copilot and Cursor also read `.claude/skills`, so they may list each skill twice.
 
 **List all available skills:**
 
@@ -1184,97 +1192,79 @@ pql-test skill --list
 ```
 
 ```
-check-prereqs
-code-coverage
-retrieve-test
-retrieve-tests
-run-tests
+pql-test-check-prereqs
+pql-test-code-coverage
+pql-test-contract
+pql-test-retrieve-test
+pql-test-retrieve-tests
+pql-test-run-tests
 ```
 
 **Print a specific skill:**
 
 ```bash
-pql-test skill run-tests
+pql-test skill pql-test-run-tests
 ```
 
-This outputs the full skill documentation in markdown format, including:
-- YAML frontmatter (name, description, version)
-- Usage instructions
-- CLI flag reference
-- SudoLang behavioral contracts (Interface and Constraints blocks)
+This prints the skill's `SKILL.md`: its YAML frontmatter (name, description, version), usage, the CLI flag reference, and its SudoLang behavioral contracts (Interface and Constraints blocks).
 
-**Print skill in JSON format:**
+**Print a skill as JSON:**
 
 ```bash
-pql-test skill run-tests --format json
+pql-test skill pql-test-run-tests --format json
 ```
 
 ```json
 {
-  "name": "run-tests",
-  "description": "Execute DAX test suites via XMLA",
-  "version": "0.1.13",
-  "content": "---\nname: run-tests\n..."
+  "name": "pql-test-run-tests",
+  "version": "0.4.0",
+  "content": "---\nname: pql-test-run-tests\n...",
+  "source_path": "..."
 }
 ```
 
-**Show skill version:**
+**Install skills:**
 
 ```bash
-pql-test skill --version
-```
-
-```
-pql-test skills version 0.1.13
-```
-
-**Install skills to AI assistant harnesses:**
-
-```bash
-# Install to GitHub Copilot (.github/skills/<skill>/)
-pql-test skill --install copilot
-
-# Install to Anthropic Claude (.claude/skills/pql-test/)
+# Claude Code
 pql-test skill --install claude
 
-# Install to Cursor (.cursor/skills/pql-test/)
-pql-test skill --install cursor
-
-# Install to Windsurf (.windsurf/skills/pql-test/)
-pql-test skill --install windsurf
-
-# Install to all harnesses at once
-pql-test skill --all
+# GitHub Copilot, Cursor and Devin
+pql-test skill --install agents
 ```
 
-Each skill is installed as its own `SKILL.md`. The install adds a version marker right after the frontmatter:
+Each skill is installed as its own folder, named after the skill. The install adds a version marker right after the frontmatter:
 
 ```markdown
 ---
-name: run-tests
+name: pql-test-run-tests
 description: Execute all DAX test suites in a PBIP semantic model ...
-version: 0.3.0
+version: 0.4.0
 ---
-<!-- Installed by pql-test skill v0.3.0 -->
+<!-- Installed by pql-test skill v0.4.0 -->
 ```
 
-Copilot reads project skills from `.github/skills/<skill>/SKILL.md`, so pql-test skills sit next to your own Copilot skills there. pql-test never writes `.github/copilot-instructions.md`.
+pql-test never writes `.github/copilot-instructions.md`.
 
-> **Upgrading from 0.2.x:** earlier releases installed Copilot skills as a generated `.github/copilot-instructions.md` summary. `pql-test skill --install copilot` and `--show` point out that file if it is still there, and `pql-test skill --uninstall` removes it. A `copilot-instructions.md` you wrote yourself (one that does not start with the pql-test marker) is never touched.
+> **Upgrading from 0.3.x or earlier:** older releases installed skills where agents no longer look for them:
+> - 0.3.x put Claude, Cursor and Windsurf skills in a `pql-test/` folder (`.claude/skills/pql-test/run-tests/`), which Claude Code does not load, and Copilot skills in `.github/skills/<skill>/`;
+> - 0.2.x wrote a `.github/copilot-instructions.md` summary.
+>
+> `--show` and `--install` list any of these that carry the pql-test marker as **legacy**, and `pql-test skill --uninstall` removes them. Then run `--install` again. A skill or instructions file you wrote yourself (no pql-test marker) is never touched.
 
 **Preview installation without writing files:**
 
 ```bash
-pql-test skill --install copilot --dry-run
+pql-test skill --install agents --dry-run
 ```
 
 ```
-Would create: .github\skills\check-prereqs\SKILL.md
-Would create: .github\skills\code-coverage\SKILL.md
-Would create: .github\skills\contract\SKILL.md
-Would create: .github\skills\retrieve-test\SKILL.md
-Would create: .github\skills\retrieve-tests\SKILL.md
-Would create: .github\skills\run-tests\SKILL.md
+Would create: .agents/skills/pql-test-check-prereqs/SKILL.md
+Would create: .agents/skills/pql-test-code-coverage/SKILL.md
+Would create: .agents/skills/pql-test-contract/SKILL.md
+Would create: .agents/skills/pql-test-retrieve-test/SKILL.md
+Would create: .agents/skills/pql-test-retrieve-tests/SKILL.md
+Would create: .agents/skills/pql-test-run-tests/SKILL.md
 
 Dry run summary: 6 would be created, 0 would be updated, 0 would be preserved
 ```
@@ -1289,39 +1279,42 @@ pql-test skill --show
 Installation status:
 
   claude       ❌ not installed
-  copilot      ✅ installed
-  cursor       ❌ not installed
-  windsurf     ❌ not installed
+  agents       ✅ installed
 ```
 
 If an installed skill carries an older version marker, `--show` reports it:
 
 ```
-  copilot      ✅ installed (version mismatch detected)
+  agents       ✅ installed (version mismatch detected)
 ```
 
-Run `pql-test skill --install <harness>` to update it.
+Run `pql-test skill --install <harness>` to update it. An older install in a location pql-test no longer uses is listed after the harnesses:
 
-**Uninstall skills from all harnesses:**
+```
+Legacy: installed by an older pql-test where agents no longer look. `pql-test skill --uninstall` removes them:
+  .claude/skills/pql-test/run-tests
+```
+
+**Uninstall skills:**
 
 ```bash
 pql-test skill --uninstall
 ```
 
-This removes all pql-test skill files with the version marker comment. Use `--dry-run` to preview changes first.
+This removes every skill file carrying the pql-test marker, for every harness and every legacy location. Use `--dry-run` to preview changes first.
 
 **Preserve local customizations (default behavior):**
 
 When you re-run `--install`, pql-test refuses to overwrite a skill file if you've customized it locally. Two cases trigger preservation:
 
-1. The installed marker version matches the current package version (`v0.1.17` marker + `v0.1.17` package) — assumed intentional user edit.
-2. The file has no `<!-- Installed by pql-test skill v... -->` marker at all — treated as unmanaged.
+1. The installed marker version matches the current package version (`v0.4.0` marker + `v0.4.0` package): assumed to be your edit.
+2. The file has no `<!-- Installed by pql-test skill v... -->` marker at all: treated as yours.
 
 Example output:
 
 ```
-Preserved (customized, v0.1.17 marker present): .claude\skills\pql-test\run-tests\SKILL.md — use --force to overwrite
-Preserved (no pql-test marker found): .claude\skills\pql-test\my-custom\SKILL.md — use --force to overwrite
+Preserved (customized, v0.4.0 marker present): .claude/skills/pql-test-run-tests/SKILL.md — use --force to overwrite
+Preserved (no pql-test marker found): .claude/skills/pql-test-contract/SKILL.md — use --force to overwrite
 ```
 
 **Force overwrite (discard local edits):**
@@ -1332,18 +1325,9 @@ pql-test skill --install claude --force
 
 `--force` writes the packaged skill content regardless of the marker version or user edits. Combine with `--dry-run` to preview.
 
-**Harness target paths:**
-
-| Harness | Install Location |
-|---|---|
-| Copilot | `.github/skills/` (one folder per skill) |
-| Claude | `.claude/skills/pql-test/` |
-| Cursor | `.cursor/skills/pql-test/` |
-| Windsurf | `.windsurf/skills/pql-test/` |
-
 **Skill content:**
 
-All skills are packaged in the wheel (`pql_test/skills/`) and installed from the package. Local overrides in `skills/` at the repository root take precedence during development.
+All skills are packaged in the wheel (`pql_test/skills/`) and installed from the package. Local overrides in `skills/` at the repository root take precedence during development; only a folder named `pql-test-<topic>` is an override, so a repository's own `skills/` folder is never installed.
 
 ---
 

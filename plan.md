@@ -10,7 +10,11 @@
 
 ## Open Items
 
-- **Security Sweep: start the schedule** — merge `dev` into `main` (PR #59) so the daily run starts; a schedule fires only from the default branch. After that, the first real advisory exercises the write path; record it in [the epic](tasks/archive/2026-12-01-security-sweep.md).
+- **Skill command parity ([epic](tasks/skill-command-parity-epic.md))** — `pql-test skill --install claude` in 0.3.0 writes `.claude/skills/pql-test/<skill>/`, which Claude Code doesn't load (checked 2026-12-03). Fixed for 0.4.0 on `fix/skill-flat-prefixed-install`: flat folders, the `claude` and `agents` harnesses, `pql-test-` skill names, and 0.3.0 installs reported and removed as legacy. Left: the alias, JSON in every mode, exit codes and the contract test, under the shared [CLI conventions](aidd-custom/skills/cli-command-review/references/conventions.md).
+
+- **Security Sweep: schedule started** — `dev` reached `main` in #59 on 2026-12-01, so the daily run is on. The first real advisory exercises the write path; record it in [the epic](tasks/archive/2026-12-01-security-sweep.md).
+
+- **Security release automation ([epic](tasks/security-release-automation-epic.md))** — planned 2026-12-06: a sweep fix to a package PyPI users install raises its `python/pyproject.toml` floor, bumps the version and tags a release by itself when nothing else changed since the last tag.
 
 - **Before the repository goes public.** History, pull request refs, and the Actions logs and artifacts the API still serves were scanned with gitleaks (2026-10-29): no real secret. The 2026-11-05 pre-launch review fixes are in [tasks/pre-launch-review-fixes-epic.md](tasks/pre-launch-review-fixes-epic.md). Maintainer steps left, in order:
   1. Delete old Actions runs before launch. 222 run logs could not be fetched for the scan (HTTP 500) and would become public.

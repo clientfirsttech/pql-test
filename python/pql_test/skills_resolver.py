@@ -12,6 +12,21 @@ import re
 from pathlib import Path
 
 _SKILL_NAME = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
+# Every pql-test skill is named after the product (CLI conventions C6.1.9). A name from before
+# the prefix (`run-tests`) still resolves, without being listed.
+SKILL_PREFIX = "pql-test-"
+
+
+def _is_local_override(folder_name: str) -> bool:
+    """Return True if a folder in the working directory's ``skills/`` is a pql-test skill.
+
+    Any repository can have a ``skills/`` folder of its own. Installs are flat
+    (``.claude/skills/<name>/``), so treating a person's ``skills/deploy/`` as a pql-test
+    skill would install it next to their own skills under pql-test's marker, where
+    ``--force`` overwrites theirs and ``--uninstall`` removes it. Only a folder named
+    after the product is an override.
+    """
+    return folder_name.startswith(SKILL_PREFIX)
 
 
 def resolve_skill_dir(name: str, repo_root: Path | None = None) -> Path:
@@ -38,7 +53,7 @@ def resolve_skill_dir(name: str, repo_root: Path | None = None) -> Path:
         repo_root = Path.cwd()
     
     local_skill_dir = repo_root / "skills" / name
-    if local_skill_dir.is_dir() and (local_skill_dir / "SKILL.md").is_file():
+    if _is_local_override(name) and local_skill_dir.is_dir() and (local_skill_dir / "SKILL.md").is_file():
         return local_skill_dir
     
     # Fall back to packaged resource
@@ -55,7 +70,13 @@ def resolve_skill_dir(name: str, repo_root: Path | None = None) -> Path:
                     return pkg_skill_path
     except (FileNotFoundError, ModuleNotFoundError, AttributeError):
         pass
-    
+
+    if not name.startswith(SKILL_PREFIX):
+        try:
+            return resolve_skill_dir(SKILL_PREFIX + name, repo_root)
+        except FileNotFoundError:
+            pass
+
     raise FileNotFoundError(
         f"Skill '{name}' not found. Checked:\n"
         f"  - Local override: {local_skill_dir}\n"
@@ -95,7 +116,7 @@ def list_available_skills(repo_root: Path | None = None) -> list[dict[str, str]]
     local_skills_dir = repo_root / "skills"
     if local_skills_dir.is_dir():
         for skill_dir in local_skills_dir.iterdir():
-            if skill_dir.is_dir():
+            if skill_dir.is_dir() and _is_local_override(skill_dir.name):
                 skill_md = skill_dir / "SKILL.md"
                 if skill_md.is_file():
                     skills[skill_dir.name] = _parse_skill_metadata(skill_md, 'local')

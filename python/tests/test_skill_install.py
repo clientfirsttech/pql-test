@@ -1,9 +1,15 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Tests for pql-test skill install/uninstall functionality."""
+"""Tests for `pql-test skill --install / --show / --uninstall`.
+
+The shared CLI conventions (aidd-custom/skills/cli-command-review/references/conventions.md,
+C6.1.6-C6.1.9) fix two harnesses, each a flat folder of `<name>/SKILL.md`:
+`claude` -> `.claude/skills` (Claude Code) and `agents` -> `.agents/skills` (Copilot, Cursor,
+Devin). Claude Code doesn't load a grouped `.claude/skills/pql-test/<name>/`, which is what
+0.3.0 wrote, so those old locations are reported and removed as legacy.
+"""
 
 from __future__ import annotations
 
-import json
 import os
 import subprocess
 import sys
@@ -14,6 +20,8 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 from pql_test.cli import cli
+
+RUN_TESTS = "pql-test-run-tests"
 
 
 @contextmanager
@@ -33,263 +41,306 @@ def runner():
     return CliRunner()
 
 
-# ---------------------------------------------------------------------------
-# Harness path invariants
-# ---------------------------------------------------------------------------
-#
-# These tests lock in the target directory each harness installs to. If
-# someone changes _get_harness_paths() (as happened when `claude` was
-# accidentally mapped to `.github/skills/pql-test` instead of the standard
-# `.claude/skills/pql-test`), these tests fail loudly with a clear diff.
+def _skill_names() -> list[str]:
+    from pql_test.skills_resolver import list_available_skills
+
+    return [skill["name"] for skill in list_available_skills()]
 
 
-EXPECTED_HARNESS_PATHS: dict[str, str] = {
-    "claude": ".claude/skills/pql-test",
-    "copilot": ".github/skills",
-    "cursor": ".cursor/skills/pql-test",
-    "windsurf": ".windsurf/skills/pql-test",
-}
-
-
-@pytest.mark.parametrize("harness,expected", list(EXPECTED_HARNESS_PATHS.items()))
-def test_harness_installs_to_conventional_path(harness: str, expected: str):
-    """Each harness must map to its standard community convention path."""
-    from pql_test.cli import _get_harness_paths
-
-    paths = _get_harness_paths()
-    assert harness in paths, f"Missing harness: {harness}"
-    assert str(paths[harness]) == expected.replace("/", "\\") or str(paths[harness]) == expected, (
-        f"Harness '{harness}' installs to {paths[harness]!s}, expected {expected!r}. "
-        f"See community conventions: claude=.claude/skills, cursor=.cursor/skills, "
-        f"windsurf=.windsurf/skills, copilot=.github/skills."
+def _marked(path: Path, version: str = "0.3.0") -> None:
+    """Write a SKILL.md as pql-test *version* installed it."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        f"---\nname: {path.parent.name}\ndescription: old\n---\n<!-- Installed by pql-test skill v{version} -->\nold\n",
+        encoding="utf-8",
     )
 
 
-def test_harness_paths_covers_all_supported_harnesses():
-    """The harness map must contain exactly the four supported harnesses."""
+# ---------------------------------------------------------------------------
+# Harnesses
+# ---------------------------------------------------------------------------
+
+
+def test_harnesses_are_claude_and_agents_with_flat_folders():
+    """Given the harness map, should be exactly claude -> .claude/skills and agents -> .agents/skills."""
     from pql_test.cli import _get_harness_paths
 
-    actual = set(_get_harness_paths().keys())
-    expected = set(EXPECTED_HARNESS_PATHS.keys())
-    assert actual == expected, f"Harness set mismatch. Extra: {actual - expected}, Missing: {expected - actual}"
+    assert {name: path.as_posix() for name, path in _get_harness_paths().items()} == {
+        "claude": ".claude/skills",
+        "agents": ".agents/skills",
+    }
 
 
-@pytest.fixture
-def temp_workspace(tmp_path):
-    """Create a temporary workspace directory."""
-    return tmp_path
+def test_install_claude_writes_each_skill_flat_under_its_own_name(runner, tmp_path):
+    """Given --install claude, should write .claude/skills/<name>/SKILL.md, which Claude Code loads."""
+    with _in_new_dir(tmp_path):
+        result = runner.invoke(cli, ["skill", "--install", "claude"])
+
+        assert result.exit_code == 0, result.output
+        names = _skill_names()
+        assert names and all(Path(f".claude/skills/{n}/SKILL.md").is_file() for n in names)
+        assert not Path(".claude/skills/pql-test").exists()
 
 
-def test_skill_install_copilot_creates_skill_folders(runner, temp_workspace):
-    """Given --install copilot, should write one .github/skills/<name>/SKILL.md per skill."""
-    from pql_test.skills_resolver import list_available_skills
+def test_install_agents_writes_the_same_folders_under_dot_agents(runner, tmp_path):
+    """Given --install agents, should write .agents/skills/<name>/SKILL.md for every skill."""
+    with _in_new_dir(tmp_path):
+        result = runner.invoke(cli, ["skill", "--install", "agents"])
 
-    with _in_new_dir(temp_workspace):
-        result = runner.invoke(cli, ['skill', '--install', 'copilot'])
-
-        assert result.exit_code == 0
-        for skill in list_available_skills():
-            assert Path(f".github/skills/{skill['name']}/SKILL.md").exists(), skill['name']
-        assert not Path('.github/copilot-instructions.md').exists()
+        assert result.exit_code == 0, result.output
+        assert all(Path(f".agents/skills/{n}/SKILL.md").is_file() for n in _skill_names())
 
 
-def test_skill_install_copilot_never_touches_copilot_instructions(runner, temp_workspace):
-    """A user's own .github/copilot-instructions.md must survive install, --force, and uninstall."""
-    with _in_new_dir(temp_workspace):
-        instructions = Path('.github/copilot-instructions.md')
+@pytest.mark.parametrize("alias", ["copilot", "cursor", "windsurf", "devin"])
+def test_old_harness_names_install_the_agents_folder(runner, tmp_path, alias):
+    """Given --install copilot, cursor, windsurf or devin, should install the agents harness."""
+    with _in_new_dir(tmp_path):
+        result = runner.invoke(cli, ["skill", "--install", alias])
+
+        assert result.exit_code == 0, result.output
+        assert Path(f".agents/skills/{RUN_TESTS}/SKILL.md").is_file()
+        assert not Path(".github/skills").exists()
+
+
+def test_help_names_only_the_canonical_harnesses_and_hides_all(runner):
+    """Given `skill --help`, should name claude and agents, not the aliases, and not --all (D1)."""
+    result = runner.invoke(cli, ["skill", "--help"])
+
+    assert result.exit_code == 0
+    assert "claude" in result.output and "agents" in result.output
+    assert not any(word in result.output for word in ("cursor", "windsurf", "--all"))
+
+
+def test_unknown_harness_exits_2_listing_the_valid_ones(runner, tmp_path):
+    """Given an unknown harness, should exit 2 (usage) and name claude and agents."""
+    with _in_new_dir(tmp_path):
+        result = runner.invoke(cli, ["skill", "--install", "invalid-harness"])
+
+        assert result.exit_code == 2
+        assert "claude" in result.output and "agents" in result.output
+
+
+def test_all_still_installs_both_harnesses(runner, tmp_path):
+    """Given the hidden --all, should keep installing every harness for existing scripts."""
+    with _in_new_dir(tmp_path):
+        result = runner.invoke(cli, ["skill", "--all"])
+
+        assert result.exit_code == 0, result.output
+        assert Path(f".claude/skills/{RUN_TESTS}/SKILL.md").is_file()
+        assert Path(f".agents/skills/{RUN_TESTS}/SKILL.md").is_file()
+
+
+# ---------------------------------------------------------------------------
+# Installed content
+# ---------------------------------------------------------------------------
+
+
+def test_installed_skill_keeps_frontmatter_first_then_the_marker(runner, tmp_path):
+    """Installed SKILL.md must start with frontmatter whose name is the folder, then the marker."""
+    from importlib.metadata import version as _pkg_version
+
+    with _in_new_dir(tmp_path):
+        runner.invoke(cli, ["skill", "--install", "agents"])
+
+        content = Path(f".agents/skills/{RUN_TESTS}/SKILL.md").read_text(encoding="utf-8")
+        assert content.startswith(f"---\nname: {RUN_TESTS}\n")
+        frontmatter_end = content.index("\n---\n", 4) + len("\n---\n")
+        assert content[frontmatter_end:].startswith(f'<!-- Installed by pql-test skill v{_pkg_version("pql-test")} -->')
+
+
+def test_install_and_uninstall_leave_a_persons_own_skills_alone(runner, tmp_path):
+    """A skill with no pql-test marker survives install, --force and uninstall."""
+    with _in_new_dir(tmp_path):
+        own = Path(".agents/skills/my-skill/SKILL.md")
+        own.parent.mkdir(parents=True)
+        own.write_text("---\nname: my-skill\ndescription: mine\n---\n", encoding="utf-8")
+
+        runner.invoke(cli, ["skill", "--install", "agents", "--force"])
+        runner.invoke(cli, ["skill", "--uninstall"])
+
+        assert own.read_text(encoding="utf-8") == "---\nname: my-skill\ndescription: mine\n---\n"
+        assert not Path(f".agents/skills/{RUN_TESTS}").exists()
+
+
+def test_a_repos_own_skills_folder_is_never_installed_overwritten_or_removed(runner, tmp_path):
+    """Given a repository's own `skills/deploy/` and `.claude/skills/deploy/`, should leave both alone on install, --force and uninstall."""
+    with _in_new_dir(tmp_path):
+        source = Path("skills/deploy/SKILL.md")
+        source.parent.mkdir(parents=True)
+        source.write_text("---\nname: deploy\ndescription: the source copy\n---\n", encoding="utf-8")
+        own = Path(".claude/skills/deploy/SKILL.md")
+        own.parent.mkdir(parents=True)
+        own.write_text("---\nname: deploy\ndescription: mine\n---\n", encoding="utf-8")
+
+        install = runner.invoke(cli, ["skill", "--install", "claude", "--force"])
+        runner.invoke(cli, ["skill", "--install", "agents"])
+        installed_for_agents = Path(".agents/skills/deploy").exists()
+        runner.invoke(cli, ["skill", "--uninstall"])
+
+        assert install.exit_code == 0, install.output
+        assert own.read_text(encoding="utf-8") == "---\nname: deploy\ndescription: mine\n---\n"
+        assert not installed_for_agents
+        assert source.exists()
+
+
+def test_install_never_touches_copilot_instructions(runner, tmp_path):
+    """A person's own .github/copilot-instructions.md must survive install, --force, and uninstall."""
+    with _in_new_dir(tmp_path):
+        instructions = Path(".github/copilot-instructions.md")
         instructions.parent.mkdir(parents=True)
         instructions.write_text("# My project instructions\n", encoding="utf-8")
 
-        runner.invoke(cli, ['skill', '--install', 'copilot', '--force'])
-        runner.invoke(cli, ['skill', '--uninstall'])
+        runner.invoke(cli, ["skill", "--install", "agents", "--force"])
+        runner.invoke(cli, ["skill", "--uninstall"])
 
         assert instructions.read_text(encoding="utf-8") == "# My project instructions\n"
 
 
-def test_skill_install_keeps_frontmatter_on_first_line(runner, temp_workspace):
-    """Installed SKILL.md must start with frontmatter so harnesses read name and description."""
-    from importlib.metadata import version as _pkg_version
+# ---------------------------------------------------------------------------
+# Legacy locations (C6.1.7)
+# ---------------------------------------------------------------------------
 
-    with _in_new_dir(temp_workspace):
-        runner.invoke(cli, ['skill', '--install', 'copilot'])
-
-        content = Path('.github/skills/run-tests/SKILL.md').read_text(encoding="utf-8")
-        assert content.startswith('---\nname: run-tests\n')
-        frontmatter_end = content.index('\n---\n', 4) + len('\n---\n')
-        marker = f'<!-- Installed by pql-test skill v{_pkg_version("pql-test")} -->'
-        assert content[frontmatter_end:].startswith(marker)
+LEGACY_SKILL_FILES = [
+    ".claude/skills/pql-test/run-tests/SKILL.md",  # 0.3.0 claude: grouped, never loaded
+    ".cursor/skills/pql-test/run-tests/SKILL.md",  # 0.3.0 cursor
+    ".windsurf/skills/pql-test/run-tests/SKILL.md",  # 0.3.0 windsurf
+    ".github/skills/run-tests/SKILL.md",  # 0.3.0 copilot
+]
 
 
-def test_skill_install_copilot_keeps_other_skills(runner, temp_workspace):
-    """Uninstall must leave a user's own .github/skills/<name>/ untouched."""
-    with _in_new_dir(temp_workspace):
-        own = Path('.github/skills/my-skill/SKILL.md')
+@pytest.mark.parametrize("legacy", LEGACY_SKILL_FILES)
+def test_a_marked_old_install_is_shown_named_on_install_and_removed_on_uninstall(runner, tmp_path, legacy):
+    """Given a 0.3.0 install with pql-test's marker, should report it, keep it on install, and remove it on uninstall."""
+    with _in_new_dir(tmp_path):
+        old = Path(legacy)
+        _marked(old)
+
+        show = runner.invoke(cli, ["skill", "--show"])
+        install = runner.invoke(cli, ["skill", "--install", "claude"])
+        kept_after_install = old.exists()
+        uninstall = runner.invoke(cli, ["skill", "--uninstall"])
+
+        assert show.exit_code == 0 and "legacy" in show.output.lower() and old.parent.as_posix() in show.output
+        assert install.exit_code == 0 and old.parent.as_posix() in install.output and kept_after_install
+        assert uninstall.exit_code == 0 and not old.exists() and not old.parent.exists()
+
+
+def test_an_unmarked_skill_in_an_old_location_is_not_legacy(runner, tmp_path):
+    """Given a person's own .github/skills/run-tests/ with no pql-test marker, should neither report nor remove it."""
+    with _in_new_dir(tmp_path):
+        own = Path(".github/skills/run-tests/SKILL.md")
         own.parent.mkdir(parents=True)
-        own.write_text("---\nname: my-skill\ndescription: mine\n---\n", encoding="utf-8")
+        own.write_text("---\nname: run-tests\ndescription: mine\n---\n", encoding="utf-8")
 
-        runner.invoke(cli, ['skill', '--install', 'copilot'])
-        runner.invoke(cli, ['skill', '--uninstall'])
+        show = runner.invoke(cli, ["skill", "--show"])
+        runner.invoke(cli, ["skill", "--uninstall"])
 
+        assert "legacy" not in show.output.lower()
         assert own.exists()
-        assert not Path('.github/skills/run-tests').exists()
 
 
-def test_legacy_copilot_file_is_reported_and_uninstalled(runner, temp_workspace):
+@pytest.mark.parametrize("folder", [".github/skills/mine", ".agents/skills/mine", f".agents/skills/{RUN_TESTS}"])
+def test_a_persons_skill_that_is_not_utf8_breaks_nothing(runner, tmp_path, folder):
+    """Given a person's own SKILL.md saved as UTF-16 (Windows PowerShell 5's default), should show, install and uninstall without touching it."""
+    with _in_new_dir(tmp_path):
+        own = Path(folder) / "SKILL.md"
+        own.parent.mkdir(parents=True)
+        own.write_text("---\nname: mine\ndescription: mine\n---\n", encoding="utf-16")
+        before = own.read_bytes()
+
+        results = [runner.invoke(cli, ["skill", *args]) for args in (["--show"], ["--install", "agents"], ["--uninstall"])]
+
+        assert [r.exit_code for r in results] == [0, 0, 0], [r.output for r in results]
+        assert own.read_bytes() == before
+
+
+def test_legacy_copilot_instructions_file_is_reported_and_uninstalled(runner, tmp_path):
     """A copilot-instructions.md generated by pql-test < 0.3.0 is flagged and removed by --uninstall."""
-    with _in_new_dir(temp_workspace):
-        legacy = Path('.github/copilot-instructions.md')
+    with _in_new_dir(tmp_path):
+        legacy = Path(".github/copilot-instructions.md")
         legacy.parent.mkdir(parents=True)
         legacy.write_text("<!-- Installed by pql-test skill v0.2.1 -->\n\n# pql-test Skills\n", encoding="utf-8")
 
-        install = runner.invoke(cli, ['skill', '--install', 'copilot'])
-        assert 'older pql-test' in install.output
+        install = runner.invoke(cli, ["skill", "--install", "copilot"])
+        assert ".github/copilot-instructions.md" in install.output
         assert legacy.exists()
 
-        runner.invoke(cli, ['skill', '--uninstall'])
+        runner.invoke(cli, ["skill", "--uninstall"])
         assert not legacy.exists()
 
 
-def test_skill_install_claude_creates_skills_directory(runner, temp_workspace):
-    """Given pql-test skill --install claude, should create .claude/skills/pql-test/."""
-    with _in_new_dir(temp_workspace):
-        result = runner.invoke(cli, ['skill', '--install', 'claude'])
-        
+# ---------------------------------------------------------------------------
+# Install reporting, idempotence, --dry-run, --show
+# ---------------------------------------------------------------------------
+
+
+def test_install_dry_run_reports_changes_without_writing(runner, tmp_path):
+    """Given --install claude --dry-run, should report what would change without writing."""
+    with _in_new_dir(tmp_path):
+        result = runner.invoke(cli, ["skill", "--install", "claude", "--dry-run"])
+
         assert result.exit_code == 0
-        assert Path('.claude/skills/pql-test/run-tests/SKILL.md').exists()
-        assert Path('.claude/skills/pql-test/check-prereqs/SKILL.md').exists()
+        assert "would create" in result.output.lower()
+        assert not Path(".claude").exists()
 
 
-def test_skill_install_cursor_creates_cursor_directory(runner, temp_workspace):
-    """Given pql-test skill --install cursor, should create .cursor/skills/pql-test/."""
-    with _in_new_dir(temp_workspace):
-        result = runner.invoke(cli, ['skill', '--install', 'cursor'])
-        
+def test_install_reports_each_created_file(runner, tmp_path):
+    """Given --install, should name each file it created."""
+    with _in_new_dir(tmp_path):
+        result = runner.invoke(cli, ["skill", "--install", "claude"])
+
         assert result.exit_code == 0
-        assert Path('.cursor/skills/pql-test/run-tests/SKILL.md').exists()
+        assert f"Created: {Path('.claude/skills') / RUN_TESTS / 'SKILL.md'}" in result.output
 
 
-def test_skill_install_windsurf_creates_windsurf_directory(runner, temp_workspace):
-    """Given pql-test skill --install windsurf, should create .windsurf/skills/pql-test/."""
-    with _in_new_dir(temp_workspace):
-        result = runner.invoke(cli, ['skill', '--install', 'windsurf'])
-        
+def test_install_twice_reports_unchanged(runner, tmp_path):
+    """Given --install run twice, should not error and report unchanged."""
+    with _in_new_dir(tmp_path):
+        runner.invoke(cli, ["skill", "--install", "claude"])
+        result = runner.invoke(cli, ["skill", "--install", "claude"])
+
         assert result.exit_code == 0
-        assert Path('.windsurf/skills/pql-test/run-tests/SKILL.md').exists()
+        assert "0 created" in result.output and "unchanged" in result.output.lower()
 
 
-def test_skill_install_adds_marker_comment(runner, temp_workspace):
-    """Given installed skill files, should contain marker comment with version."""
+def test_show_reports_each_harness(runner, tmp_path):
+    """Given --show after installing claude, should report claude installed and agents not."""
+    with _in_new_dir(tmp_path):
+        runner.invoke(cli, ["skill", "--install", "claude"])
+
+        result = runner.invoke(cli, ["skill", "--show"])
+
+        assert result.exit_code == 0
+        lines = {line.split()[0]: line for line in result.output.splitlines() if line.strip().startswith(("claude", "agents"))}
+        assert "not installed" not in lines["claude"] and "installed" in lines["claude"]
+        assert "not installed" in lines["agents"]
+
+
+def test_show_detects_an_older_marker(runner, tmp_path):
+    """Given an installed skill from another version, should report a version mismatch."""
     from importlib.metadata import version as _pkg_version
 
-    with _in_new_dir(temp_workspace):
-        runner.invoke(cli, ['skill', '--install', 'claude'])
-        
-        skill_file = Path('.claude/skills/pql-test/run-tests/SKILL.md')
-        content = skill_file.read_text()
-        marker = f'<!-- Installed by pql-test skill v{_pkg_version("pql-test")} -->'
-        assert marker in content
+    with _in_new_dir(tmp_path):
+        runner.invoke(cli, ["skill", "--install", "claude"])
+        skill_file = Path(f".claude/skills/{RUN_TESTS}/SKILL.md")
+        skill_file.write_text(skill_file.read_text().replace(f'v{_pkg_version("pql-test")}', "v0.1.0"))
 
+        result = runner.invoke(cli, ["skill", "--show"])
 
-def test_skill_install_dry_run_reports_changes_without_writing(runner, temp_workspace):
-    """Given pql-test skill --install claude --dry-run, should report what would change without writing."""
-    with _in_new_dir(temp_workspace):
-        result = runner.invoke(cli, ['skill', '--install', 'claude', '--dry-run'])
-        
         assert result.exit_code == 0
-        assert 'would create' in result.output.lower() or 'would install' in result.output.lower()
-        assert not Path('.claude/skills/pql-test/').exists()
+        assert "mismatch" in result.output.lower()
 
 
-def test_skill_install_reports_created_files(runner, temp_workspace):
-    """Given pql-test skill --install, should report created/updated/unchanged per file."""
-    with _in_new_dir(temp_workspace):
-        result = runner.invoke(cli, ['skill', '--install', 'claude'])
-        
+def test_uninstall_removes_installed_files(runner, tmp_path):
+    """Given --uninstall, should remove every file with the pql-test marker."""
+    with _in_new_dir(tmp_path):
+        runner.invoke(cli, ["skill", "--install", "claude"])
+        runner.invoke(cli, ["skill", "--install", "agents"])
+
+        result = runner.invoke(cli, ["skill", "--uninstall"])
+
         assert result.exit_code == 0
-        assert 'created' in result.output.lower() or 'installed' in result.output.lower()
-        assert 'run-tests' in result.output
-
-
-def test_skill_install_is_idempotent(runner, temp_workspace):
-    """Given pql-test skill --install run twice, should not error and report unchanged."""
-    with _in_new_dir(temp_workspace):
-        result1 = runner.invoke(cli, ['skill', '--install', 'claude'])
-        result2 = runner.invoke(cli, ['skill', '--install', 'claude'])
-        
-        assert result1.exit_code == 0
-        assert result2.exit_code == 0
-        assert 'unchanged' in result2.output.lower() or 'already' in result2.output.lower()
-
-
-def test_skill_show_reports_install_status(runner, temp_workspace):
-    """Given pql-test skill --show, should report install state per harness."""
-    with _in_new_dir(temp_workspace):
-        # Install to one harness
-        runner.invoke(cli, ['skill', '--install', 'claude'])
-        
-        result = runner.invoke(cli, ['skill', '--show'])
-        
-        assert result.exit_code == 0
-        assert 'claude' in result.output.lower()
-        assert 'copilot' in result.output.lower()
-        # Should show installed status for claude
-        assert 'installed' in result.output.lower() or '✓' in result.output or '✅' in result.output
-
-
-def test_skill_uninstall_removes_installed_files(runner, temp_workspace):
-    """Given pql-test skill --uninstall, should remove files with pql-test marker."""
-    with _in_new_dir(temp_workspace):
-        runner.invoke(cli, ['skill', '--install', 'claude'])
-        assert Path('.claude/skills/pql-test/run-tests/SKILL.md').exists()
-        
-        result = runner.invoke(cli, ['skill', '--uninstall'])
-        
-        assert result.exit_code == 0
-        assert not Path('.claude/skills/pql-test/').exists()
-
-
-def test_skill_install_invalid_harness_fails(runner, temp_workspace):
-    """Given pql-test skill --install invalid-name, should list valid harnesses and exit 1."""
-    with _in_new_dir(temp_workspace):
-        result = runner.invoke(cli, ['skill', '--install', 'invalid-harness'])
-        
-        assert result.exit_code == 1
-        assert 'claude' in result.output.lower()
-        assert 'copilot' in result.output.lower()
-        assert 'cursor' in result.output.lower()
-        assert 'windsurf' in result.output.lower()
-
-
-def test_skill_install_all_installs_to_all_harnesses(runner, temp_workspace):
-    """Given pql-test skill --all, should install to all detected harnesses."""
-    with _in_new_dir(temp_workspace):
-        result = runner.invoke(cli, ['skill', '--all'])
-        
-        assert result.exit_code == 0
-        # Should create files for all harnesses
-        assert Path('.github/skills/run-tests/SKILL.md').exists()
-        assert Path('.claude/skills/pql-test/run-tests/SKILL.md').exists()
-        assert Path('.cursor/skills/pql-test/run-tests/SKILL.md').exists()
-        assert Path('.windsurf/skills/pql-test/run-tests/SKILL.md').exists()
-
-
-def test_skill_show_detects_version_mismatch(runner, temp_workspace):
-    """Given installed skill with different version, should report version mismatch."""
-    from importlib.metadata import version as _pkg_version
-
-    with _in_new_dir(temp_workspace):
-        runner.invoke(cli, ['skill', '--install', 'claude'])
-        
-        skill_file = Path('.claude/skills/pql-test/run-tests/SKILL.md')
-        content = skill_file.read_text()
-        current = f'v{_pkg_version("pql-test")}'
-        modified = content.replace(current, 'v0.1.0')
-        skill_file.write_text(modified)
-        
-        result = runner.invoke(cli, ['skill', '--show'])
-        
-        assert result.exit_code == 0
-        assert 'mismatch' in result.output.lower() or 'outdated' in result.output.lower()
+        assert not Path(".claude/skills").exists() and not Path(".agents/skills").exists()
 
 
 # ---------------------------------------------------------------------------
@@ -297,73 +348,62 @@ def test_skill_show_detects_version_mismatch(runner, temp_workspace):
 # ---------------------------------------------------------------------------
 
 
-def test_install_preserves_customization_when_marker_version_matches(runner, temp_workspace):
-    """User edits an installed skill; second `--install` must not clobber it."""
-    with _in_new_dir(temp_workspace):
-        runner.invoke(cli, ['skill', '--install', 'claude'])
-
-        skill_file = Path('.claude/skills/pql-test/run-tests/SKILL.md')
-        original = skill_file.read_text()
-        customized = original + "\n\n<!-- USER CUSTOMIZATION -->\n"
+def test_install_preserves_customization_when_marker_version_matches(runner, tmp_path):
+    """A person edits an installed skill; a second --install must not clobber it."""
+    with _in_new_dir(tmp_path):
+        runner.invoke(cli, ["skill", "--install", "claude"])
+        skill_file = Path(f".claude/skills/{RUN_TESTS}/SKILL.md")
+        customized = skill_file.read_text() + "\n\n<!-- USER CUSTOMIZATION -->\n"
         skill_file.write_text(customized)
 
-        result = runner.invoke(cli, ['skill', '--install', 'claude'])
+        result = runner.invoke(cli, ["skill", "--install", "claude"])
 
         assert result.exit_code == 0
         assert skill_file.read_text() == customized
-        assert 'preserved' in result.output.lower()
-        assert '--force' in result.output
+        assert "preserved" in result.output.lower() and "--force" in result.output
 
 
-def test_install_force_overwrites_customization(runner, temp_workspace):
-    """`--force` must overwrite user-modified files regardless of marker version."""
-    with _in_new_dir(temp_workspace):
-        runner.invoke(cli, ['skill', '--install', 'claude'])
-
-        skill_file = Path('.claude/skills/pql-test/run-tests/SKILL.md')
+def test_install_force_overwrites_customization(runner, tmp_path):
+    """--force must overwrite a modified file regardless of the marker version."""
+    with _in_new_dir(tmp_path):
+        runner.invoke(cli, ["skill", "--install", "claude"])
+        skill_file = Path(f".claude/skills/{RUN_TESTS}/SKILL.md")
         original = skill_file.read_text()
         skill_file.write_text(original + "\n\n<!-- USER CUSTOMIZATION -->\n")
 
-        result = runner.invoke(cli, ['skill', '--install', 'claude', '--force'])
+        result = runner.invoke(cli, ["skill", "--install", "claude", "--force"])
 
         assert result.exit_code == 0
         assert skill_file.read_text() == original
-        assert 'updated' in result.output.lower()
+        assert "updated" in result.output.lower()
 
 
-def test_install_updates_when_marker_version_differs(runner, temp_workspace):
-    """When installed marker version is older than package, install must update."""
-    with _in_new_dir(temp_workspace):
-        runner.invoke(cli, ['skill', '--install', 'claude'])
+def test_install_updates_when_marker_version_differs(runner, tmp_path):
+    """When the installed marker is from another version, install must update it."""
+    with _in_new_dir(tmp_path):
+        runner.invoke(cli, ["skill", "--install", "claude"])
+        skill_file = Path(f".claude/skills/{RUN_TESTS}/SKILL.md")
+        skill_file.write_text(skill_file.read_text().replace("Installed by pql-test skill v", "Installed by pql-test skill v0.0.1-", 1))
 
-        skill_file = Path('.claude/skills/pql-test/run-tests/SKILL.md')
-        content = skill_file.read_text()
-        stale = content.replace('Installed by pql-test skill v', 'Installed by pql-test skill v0.0.1-', 1)
-        # The above trick keeps the regex parse-able but changes the captured version.
-        skill_file.write_text(stale)
-
-        result = runner.invoke(cli, ['skill', '--install', 'claude'])
+        result = runner.invoke(cli, ["skill", "--install", "claude"])
 
         assert result.exit_code == 0
-        assert 'updated' in result.output.lower()
-        assert 'Preserved (customized' not in result.output
-        assert 'Preserved (no pql-test marker' not in result.output
+        assert "Updated:" in result.output
+        assert "Preserved" not in result.output
 
 
-def test_install_preserves_unmanaged_files_without_marker(runner, temp_workspace):
-    """A pre-existing file with no pql-test marker must not be clobbered without --force."""
-    with _in_new_dir(temp_workspace):
-        skill_dir = Path('.claude/skills/pql-test/run-tests')
-        skill_dir.mkdir(parents=True)
-        unmanaged = skill_dir / 'SKILL.md'
+def test_install_preserves_unmanaged_files_without_marker(runner, tmp_path):
+    """A file at the target path with no pql-test marker must not be clobbered without --force."""
+    with _in_new_dir(tmp_path):
+        unmanaged = Path(f".claude/skills/{RUN_TESTS}/SKILL.md")
+        unmanaged.parent.mkdir(parents=True)
         unmanaged.write_text("# Someone else's file\n")
 
-        result = runner.invoke(cli, ['skill', '--install', 'claude'])
+        result = runner.invoke(cli, ["skill", "--install", "claude"])
 
         assert result.exit_code == 0
         assert unmanaged.read_text() == "# Someone else's file\n"
-        assert 'preserved' in result.output.lower()
-        assert 'no pql-test marker' in result.output.lower()
+        assert "no pql-test marker" in result.output.lower()
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="the UTF-8 guard in main() is Windows-only")

@@ -21,7 +21,8 @@ SKILLS_DIR = Path(__file__).parent.parent / "pql_test" / "skills"
 
 
 def _skill_content(name: str) -> str:
-    path = SKILLS_DIR / name / "SKILL.md"
+    """The packaged SKILL.md of the skill documenting command *name* (skills are named `pql-test-<command>`)."""
+    path = SKILLS_DIR / f"pql-test-{name}" / "SKILL.md"
     assert path.exists(), f"Skill file not found: {path}"
     return path.read_text(encoding="utf-8")
 
@@ -53,11 +54,11 @@ def test_testsuite_dataclass_is_not_collected_by_pytest():
 
 def test_resolve_skill_dir_prefers_local_override(tmp_path):
     """Local skills should win over the packaged defaults when both exist."""
-    local_dir = tmp_path / "skills" / "demo" / "SKILL.md"
+    local_dir = tmp_path / "skills" / "pql-test-demo" / "SKILL.md"
     local_dir.parent.mkdir(parents=True)
-    local_dir.write_text("---\nname: demo\ndescription: local demo\nversion: 1.2.3\n---\n", encoding="utf-8")
+    local_dir.write_text("---\nname: pql-test-demo\ndescription: local demo\nversion: 1.2.3\n---\n", encoding="utf-8")
 
-    resolved = resolve_skill_dir("demo", repo_root=tmp_path)
+    resolved = resolve_skill_dir("pql-test-demo", repo_root=tmp_path)
 
     assert resolved == local_dir.parent
     assert resolved.joinpath("SKILL.md").read_text(encoding="utf-8") == local_dir.read_text(encoding="utf-8")
@@ -65,20 +66,45 @@ def test_resolve_skill_dir_prefers_local_override(tmp_path):
 
 def test_list_available_skills_and_metadata_parse_local_override(tmp_path):
     """Skill metadata should parse from a local override and be returned by the resolver."""
-    local_dir = tmp_path / "skills" / "demo" / "SKILL.md"
+    local_dir = tmp_path / "skills" / "pql-test-demo" / "SKILL.md"
     local_dir.parent.mkdir(parents=True)
     local_dir.write_text(
-        "---\nname: demo\ndescription: demo skill\nversion: 9.9.9\n---\ncontent here\n",
+        "---\nname: pql-test-demo\ndescription: demo skill\nversion: 9.9.9\n---\ncontent here\n",
         encoding="utf-8",
     )
 
     parsed = _parse_skill_metadata(local_dir, "local")
     skills = list_available_skills(repo_root=tmp_path)
 
-    assert parsed["name"] == "demo"
+    assert parsed["name"] == "pql-test-demo"
     assert parsed["description"] == "demo skill"
     assert parsed["version"] == "9.9.9"
-    assert any(skill["name"] == "demo" and skill["source"] == "local" for skill in skills)
+    assert any(skill["name"] == "pql-test-demo" and skill["source"] == "local" for skill in skills)
+
+
+def _someone_elses_skill(repo_root: Path) -> Path:
+    """Write `skills/deploy/SKILL.md`: a skill in the working directory that is not pql-test's."""
+    skill_md = repo_root / "skills" / "deploy" / "SKILL.md"
+    skill_md.parent.mkdir(parents=True)
+    skill_md.write_text("---\nname: deploy\ndescription: ship it\n---\n", encoding="utf-8")
+    return skill_md
+
+
+def test_list_available_skills_ignores_a_local_skill_not_named_after_the_product(tmp_path):
+    """Given a `skills/deploy/` in the working directory, should not list it as a pql-test skill (C6.1.9)."""
+    _someone_elses_skill(tmp_path)
+
+    names = [skill["name"] for skill in list_available_skills(repo_root=tmp_path)]
+
+    assert "deploy" not in names
+
+
+def test_resolve_skill_dir_ignores_a_local_skill_not_named_after_the_product(tmp_path):
+    """Given a `skills/deploy/` in the working directory, should not resolve it as a pql-test skill."""
+    _someone_elses_skill(tmp_path)
+
+    with pytest.raises(FileNotFoundError, match="Skill 'deploy' not found"):
+        resolve_skill_dir("deploy", repo_root=tmp_path)
 
 
 def test_resolve_skill_dir_raises_helpful_error_for_unknown_skill(tmp_path):
@@ -89,7 +115,7 @@ def test_resolve_skill_dir_raises_helpful_error_for_unknown_skill(tmp_path):
 
 def test_parse_skill_metadata_without_frontmatter_uses_defaults():
     """SKILL.md files without frontmatter should still return sensible metadata."""
-    path = SKILLS_DIR / "run-tests" / "SKILL.md"
+    path = SKILLS_DIR / "pql-test-run-tests" / "SKILL.md"
     body = path.read_text(encoding="utf-8")
     stripped = body.split("---\n", 2)[-1] if body.startswith("---") else body
     tmp_path = Path(__file__).parent / "tmp-skill-no-frontmatter.md"
@@ -316,7 +342,7 @@ def test_skill_command_has_documented_skill_file():
     path = SKILLS_DIR / "skill" / "SKILL.md"
     if path.exists():
         content = path.read_text(encoding="utf-8")
-        for harness in ("claude", "copilot", "cursor", "windsurf"):
+        for harness in ("claude", "agents"):
             assert harness in content.lower(), f"skill SKILL.md missing harness: {harness}"
 
 
