@@ -33,6 +33,7 @@ C6.1.9; D3.
 **Requirements**:
 - Given `skills/<name>/` and `python/pql_test/skills/<name>/`, should rename each folder and its frontmatter `name` to `pql-test-<name>`, byte-identical in both copies.
 - Given `pql-test skill run-tests` (an old name), should still print the skill, without listing the old names.
+- Given a `skills/<name>/` folder in the working directory whose name does not start with `pql-test-`, should not list, print, install, overwrite or remove it as a pql-test skill.
 - Given `plugin.json`, the promptfoo evaluations, `validate-plugin.yml` and the README, should use the new names; `pql-test-docs-check` and the plugin validation pass.
 
 **Done 2026-12-03 (0.4.0).** `git mv` of the six folders in `skills/` and `python/pql_test/skills/`, frontmatter `name` updated in both. `resolve_skill_dir` falls back to `pql-test-<name>`, so `pql-test skill run-tests` prints the same text and `--list` shows only the new names. `plugin.json` and `validate-plugin.yml` read `skills/` and needed no change; the promptfoo `skill` vars and `skill-command.yaml` moved to the new names and harnesses. Guard: `test_every_skill_is_named_after_the_product_and_its_folder`.

@@ -1327,7 +1327,7 @@ pql-test skill --install claude --force
 
 **Skill content:**
 
-All skills are packaged in the wheel (`pql_test/skills/`) and installed from the package. Local overrides in `skills/` at the repository root take precedence during development.
+All skills are packaged in the wheel (`pql_test/skills/`) and installed from the package. Local overrides in `skills/` at the repository root take precedence during development; only a folder named `pql-test-<topic>` is an override, so a repository's own `skills/` folder is never installed.
 
 ---
 
