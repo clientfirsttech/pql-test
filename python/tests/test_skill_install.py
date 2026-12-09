@@ -162,6 +162,27 @@ def test_install_and_uninstall_leave_a_persons_own_skills_alone(runner, tmp_path
         assert not Path(f".agents/skills/{RUN_TESTS}").exists()
 
 
+def test_a_repos_own_skills_folder_is_never_installed_overwritten_or_removed(runner, tmp_path):
+    """Given a repository's own `skills/deploy/` and `.claude/skills/deploy/`, should leave both alone on install, --force and uninstall."""
+    with _in_new_dir(tmp_path):
+        source = Path("skills/deploy/SKILL.md")
+        source.parent.mkdir(parents=True)
+        source.write_text("---\nname: deploy\ndescription: the source copy\n---\n", encoding="utf-8")
+        own = Path(".claude/skills/deploy/SKILL.md")
+        own.parent.mkdir(parents=True)
+        own.write_text("---\nname: deploy\ndescription: mine\n---\n", encoding="utf-8")
+
+        install = runner.invoke(cli, ["skill", "--install", "claude", "--force"])
+        runner.invoke(cli, ["skill", "--install", "agents"])
+        installed_for_agents = Path(".agents/skills/deploy").exists()
+        runner.invoke(cli, ["skill", "--uninstall"])
+
+        assert install.exit_code == 0, install.output
+        assert own.read_text(encoding="utf-8") == "---\nname: deploy\ndescription: mine\n---\n"
+        assert not installed_for_agents
+        assert source.exists()
+
+
 def test_install_never_touches_copilot_instructions(runner, tmp_path):
     """A person's own .github/copilot-instructions.md must survive install, --force, and uninstall."""
     with _in_new_dir(tmp_path):
