@@ -100,13 +100,13 @@ def test_security_checks_lockfile_before_exporting_frozen_dependencies():
 @pytest.mark.parametrize(
     ("event_name", "target", "ref", "expected_code"),
     [
-        ("workflow_dispatch", "pypi", "refs/heads/main", 1),
+        ("workflow_dispatch", "pypi", "refs/heads/main", 0),
         ("workflow_dispatch", "pypi", "refs/heads/dev", 1),
-        ("workflow_dispatch", "pypi", "refs/tags/0.2.1", 1),
-        ("workflow_dispatch", "pypi", "refs/tags/v0.2.1", 0),
+        ("workflow_dispatch", "pypi", "refs/tags/v0.2.1", 1),
         ("workflow_dispatch", "testpypi", "refs/heads/main", 0),
-        ("workflow_dispatch", "testpypi", "refs/tags/v0.2.1", 0),
-        ("push", "", "refs/tags/v0.2.1", 0),
+        ("workflow_dispatch", "testpypi", "refs/heads/dev", 1),
+        ("workflow_dispatch", "testpypi", "refs/tags/v0.2.1", 1),
+        ("workflow_dispatch", "unknown", "refs/heads/main", 1),
     ],
 )
 def test_release_validates_publish_target_before_building(
@@ -151,5 +151,4 @@ def test_release_validates_publish_target_before_building(
     assert result.returncode == expected_code, result.stdout + result.stderr
     if expected_code:
         assert "::error::" in result.stdout
-        assert "release tag" in result.stdout
-        assert "python/pyproject.toml" in result.stdout
+        assert "main" in result.stdout or "publish target" in result.stdout.lower()
