@@ -770,29 +770,29 @@ anywhere in the repo.
    [aidd-custom/skills/pql-test-version-bump/SKILL.md](aidd-custom/skills/pql-test-version-bump/SKILL.md).
    `tests/test_version_alignment.py` and the validate-plugin workflow fail on drift.
 2. Update the README's "What's New" / a `CHANGELOG.md` if you keep one.
-3. Optional rehearsal against TestPyPI before tagging:
-   - GitHub → Actions → Publish to PyPI → Run workflow → target `testpypi`
+3. Optional rehearsal against TestPyPI:
+   - GitHub → Actions → Publish to PyPI → Run workflow from `main`
+   - Enter the exact version and choose `testpypi`
    - Verify install:
      `pip install --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ pql-test==X.Y.Z`
-4. Commit + tag + push (the tag must match the pyproject version):
-   ```
-   git commit -am "release vX.Y.Z"
-   git tag vX.Y.Z
-   git push && git push --tags
-   ```
-5. The `release.yml` workflow builds the sdist + wheel, validates them with
-   `twine check --strict`, and publishes to PyPI.  Watch the run at
+4. Commit and merge the release to `main`.
+5. Run **Publish to PyPI** from `main`, enter the exact version
+   (for example `0.4.0`), and choose `testpypi` or `pypi`. The workflow rejects
+   runs from another branch and verifies the requested version matches
+   `python/pyproject.toml`.
+6. The `release.yml` workflow builds the sdist + wheel, validates them with
+   `twine check --strict`, and publishes to the selected PyPI index. Watch the run at
    https://github.com/clientfirsttech/pql-test/actions/workflows/release.yml
-6. Smoke-test the published package in a fresh venv:
+7. Smoke-test the published package in a fresh venv:
    ```powershell
    python -m venv $env:TEMP\pql-release-check
    & $env:TEMP\pql-release-check\Scripts\pip install --upgrade pql-test==X.Y.Z
    & $env:TEMP\pql-release-check\Scripts\pql-test --version
    ```
 
-**The tag-vs-pyproject version guard** in `release.yml` will fail the build
-if you tag `v0.2.0` while pyproject still says `0.1.5`.  Bump the version in
-the same commit as the tag (or as the commit immediately before).
+**The version guard** in `release.yml` will fail the build if you enter `0.4.0`
+while `python/pyproject.toml` says another version. Keep the requested version,
+manifest versions, and skill versions aligned.
 
 ---
 
