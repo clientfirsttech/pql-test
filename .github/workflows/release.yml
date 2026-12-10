@@ -64,6 +64,29 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Validate publish target and ref
+        shell: python
+        env:
+          PUBLISH_TARGET: ${{ inputs.target }}
+        run: |
+          import os
+
+          target = os.environ["PUBLISH_TARGET"]
+          ref = os.environ["GITHUB_REF"]
+
+          if target not in {"testpypi", "pypi"}:
+              print(f"::error::Unknown publish target '{target}'.")
+              raise SystemExit(1)
+
+          if ref != "refs/heads/main":
+              print(
+                  "::error::Releases must be dispatched from the main branch. "
+                  "Rerun the workflow with main selected."
+              )
+              raise SystemExit(1)
+
+          print(f"Publish target/ref validation passed: {target} from {ref}")
+
       - name: Install build tooling
         run: pip install build==1.6.1 twine==7.0.0
 
@@ -101,7 +124,7 @@ jobs:
 
   # ---------------------------------------------------------------------------
   # Publish to TestPyPI — for workflow_dispatch rehearsals.
-  # Skipped on tag pushes (those go to real PyPI via the `publish` job).
+  # Runs only when the dispatch target is testpypi.
   # ---------------------------------------------------------------------------
   publish-testpypi:
     name: Publish to TestPyPI
