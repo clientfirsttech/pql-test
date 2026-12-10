@@ -1,4 +1,4 @@
-# Publish pql-test to PyPI on every `vX.Y.Z` tag.
+# Publish pql-test to PyPI from a versioned `main` workflow dispatch.
 #
 # Uses PyPI's "Trusted Publishing" (OIDC) instead of an API token, so no
 # secrets are stored in this repo.  Configuration steps required ONCE on
@@ -24,18 +24,19 @@
 # and set the Environment name in the PyPI publisher config to match.
 #
 # Release cadence:
-#   * Bump version in python/pyproject.toml
-#   * Commit, tag `vX.Y.Z` (must match the pyproject version), push tag
-#   * This workflow builds + uploads automatically
+#   * Merge the release to `main`
+#   * Enter the version (for example `0.4.0`) in workflow_dispatch
+#   * The workflow verifies it matches python/pyproject.toml, then builds + uploads
 
 name: Publish to PyPI
 
 on:
-  push:
-    tags:
-      - 'v*'
   workflow_dispatch:
     inputs:
+      version:
+        description: 'Package version to publish (for example: 0.4.0)'
+        required: true
+        type: string
       target:
         description: 'Where to publish: testpypi (rehearsal) or pypi (real release)'
         required: true
@@ -69,21 +70,23 @@ jobs:
       - name: Install build tooling
         run: pip install --upgrade build twine
 
-      - name: Verify tag matches pyproject version
-        if: github.event_name == 'push'
+      - name: Verify main branch and version match pyproject
         shell: bash
         working-directory: python
         run: |
-          # Strip the leading 'v' from the tag (refs/tags/v0.1.0 → 0.1.0)
-          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          if [ "${GITHUB_REF_NAME}" != "main" ]; then
+            echo "::error::Releases must be dispatched from main, got '${GITHUB_REF_NAME}'."
+            exit 1
+          fi
+          REQUESTED_VERSION="${{ inputs.version }}"
           PYPROJ_VERSION=$(
             python -c "import tomllib, pathlib; print(tomllib.loads(pathlib.Path('pyproject.toml').read_text())['project']['version'])"
           )
-          if [ "$TAG_VERSION" != "$PYPROJ_VERSION" ]; then
-            echo "::error::Tag '$GITHUB_REF_NAME' (=$TAG_VERSION) does not match pyproject.toml version '$PYPROJ_VERSION'. Bump the version or retag."
+          if [ "$REQUESTED_VERSION" != "$PYPROJ_VERSION" ]; then
+            echo "::error::Requested version '$REQUESTED_VERSION' does not match pyproject.toml version '$PYPROJ_VERSION'."
             exit 1
           fi
-          echo "Tag matches pyproject version: $PYPROJ_VERSION"
+          echo "Release version matches pyproject.toml: $PYPROJ_VERSION"
 
       - name: Build sdist + wheel
         working-directory: python
@@ -106,7 +109,7 @@ jobs:
   publish-testpypi:
     name: Publish to TestPyPI
     needs: build
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.target == 'testpypi' }}
+    if: ${{ inputs.target == 'testpypi' }}
     runs-on: ubuntu-latest
     permissions:
       id-token: write   # OIDC token for trusted publishing
@@ -128,7 +131,7 @@ jobs:
   publish-pypi:
     name: Publish to PyPI
     needs: build
-    if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.target == 'pypi') }}
+    if: ${{ inputs.target == 'pypi' }}
     runs-on: ubuntu-latest
     permissions:
       id-token: write   # OIDC token for trusted publishing
